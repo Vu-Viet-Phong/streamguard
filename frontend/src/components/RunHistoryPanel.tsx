@@ -26,81 +26,81 @@ export function RunHistoryPanel({
   };
 
   return (
-    <div className="glass-panel rounded-xl p-5 space-y-4">
+    <div className="glass-panel p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-white">
             Persisted Experiment Runs &amp; Audit Reports
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-200/80">
             Every completed live stream or batch race is saved to SQLite for
             reproducibility and audit export.
           </p>
         </div>
         <button
           onClick={onRefresh}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+          className="btn-pill-secondary px-4 py-1.5 text-xs cursor-pointer"
         >
           Refresh
         </button>
       </div>
 
       {runs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">
+        <div className="chart-well p-8 text-center text-sm text-slate-200">
           No saved experiment runs yet. Start a Live Stream or Instant Full Race
           to record your first run.
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="glass-table w-full text-left text-xs rounded-xl overflow-hidden">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase">
-                <th className="py-2 pr-4">Run</th>
-                <th className="py-2 pr-4">Dataset</th>
-                <th className="py-2 pr-4">Static Acc</th>
-                <th className="py-2 pr-4">Adaptive Acc</th>
-                <th className="py-2 pr-4">Online HAT</th>
-                <th className="py-2 pr-4">Alerts / Retrains</th>
-                <th className="py-2 pr-4">Timestamp (UTC)</th>
-                <th className="py-2 text-right">Actions</th>
+              <tr className="uppercase">
+                <th className="py-2.5 px-3">Run</th>
+                <th className="py-2.5 px-3">Dataset</th>
+                <th className="py-2.5 px-3">Static Acc</th>
+                <th className="py-2.5 px-3">Adaptive Acc</th>
+                <th className="py-2.5 px-3">Online HAT</th>
+                <th className="py-2.5 px-3">Alerts / Retrains</th>
+                <th className="py-2.5 px-3">Timestamp (UTC)</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody>
               {runs.map((r) => {
                 const gain = r.summary.accuracy_gain_adaptive * 100;
                 return (
-                  <tr key={r.id} className="hover:bg-slate-800/30">
-                    <td className="py-3 pr-4 font-mono font-semibold text-slate-200">
+                  <tr key={r.id}>
+                    <td className="py-3 px-3 font-mono font-semibold text-white">
                       #{r.id}
                     </td>
-                    <td className="py-3 pr-4 text-slate-200">
+                    <td className="py-3 px-3 text-slate-100">
                       {r.dataset_name}
                     </td>
-                    <td className="py-3 pr-4 font-mono text-rose-300">
+                    <td className="py-3 px-3 font-mono text-[#FB7185]">
                       {(r.summary.static_accuracy * 100).toFixed(2)}%
                     </td>
-                    <td className="py-3 pr-4 font-mono text-emerald-400">
+                    <td className="py-3 px-3 font-mono text-[#34D399] font-semibold">
                       {(r.summary.adaptive_accuracy * 100).toFixed(2)}%{" "}
-                      <span className="text-[11px] text-emerald-300">
+                      <span className="text-[11px] text-emerald-200">
                         ({gain >= 0 ? "+" : ""}
                         {gain.toFixed(2)}%)
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-cyan-300">
+                    <td className="py-3 px-3 font-mono text-[#38BDF8]">
                       {(r.summary.online_accuracy * 100).toFixed(2)}%
                     </td>
-                    <td className="py-3 pr-4 font-mono text-amber-300">
+                    <td className="py-3 px-3 font-mono text-[#FBBF24]">
                       {r.summary.drift_alerts} / {r.summary.retrains}
                     </td>
-                    <td className="py-3 pr-4 text-slate-400">
+                    <td className="py-3 px-3 text-slate-200/80">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="py-3 px-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => handleInspect(r.id)}
                           title="Load into Live Stream Viewer"
-                          className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                          className="btn-pill-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] cursor-pointer"
                         >
                           <Eye className="w-3 h-3" /> View
                         </button>
@@ -109,23 +109,23 @@ export function RunHistoryPanel({
                           target="_blank"
                           rel="noreferrer"
                           title="Open HTML Audit Report"
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                          className="btn-pill-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
                         >
-                          <FileText className="w-3 h-3 text-emerald-400" /> HTML
+                          <FileText className="w-3 h-3 text-[#34D399]" /> HTML
                         </a>
                         <a
                           href={`${API_BASE}/api/runs/${r.id}/report?format=json`}
                           target="_blank"
                           rel="noreferrer"
                           title="Download JSON Audit"
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                          className="btn-pill-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
                         >
-                          <FileCode className="w-3 h-3 text-slate-400" /> JSON
+                          <FileCode className="w-3 h-3 text-slate-200" /> JSON
                         </a>
                         <button
                           onClick={() => handleDelete(r.id)}
                           title="Delete Run"
-                          className="inline-flex items-center rounded border border-rose-500/30 bg-rose-500/10 p-1 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                          className="btn-pill-secondary inline-flex items-center p-1.5 text-rose-200 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

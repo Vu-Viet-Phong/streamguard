@@ -66,111 +66,113 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[radial-gradient(ellipse_at_top,_rgba(14,116,144,0.16),_transparent_55%)]">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#060a14]/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-slate-950 shadow-lg shadow-cyan-500/20">
-              <Radio className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-slate-100">
-                  StreamGuard
-                </h1>
-                <span className="rounded-full bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
-                  ML Observability
-                </span>
+    <div className="min-h-screen flex flex-col">
+      {/* Floating Smoked Glass Header */}
+      <header className="sticky top-3 z-30 max-w-7xl w-full mx-auto px-4 sm:px-6">
+        <div className="glass-panel-strong px-5 py-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-white/95 flex items-center justify-center text-slate-900 shadow-lg">
+                <Radio className="w-5 h-5" />
               </div>
-              <p className="text-[11px] text-slate-400">
-                Concept Drift Detection &amp; Adaptive Stream Healing
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-bold tracking-tight text-white">
+                    StreamGuard
+                  </h1>
+                  <span className="rounded-full bg-white/15 border border-white/30 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                    ML Observability
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200/85">
+                  Concept Drift Detection &amp; Adaptive Stream Healing
+                </p>
+              </div>
+            </div>
+
+            {/* Dataset Selector & Upload */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={selectedId}
+                onChange={(e) => {
+                  setSelectedId(e.target.value);
+                  setLoadedRun(null);
+                }}
+                className="glass-input px-4 py-2 text-xs font-medium max-w-xs cursor-pointer"
+              >
+                {datasets.map((d) => (
+                  <option key={d.id} value={d.id} className="bg-slate-900 text-white">
+                    {d.name} ({d.row_count.toLocaleString()} rows)
+                  </option>
+                ))}
+              </select>
+
+              <button
+                onClick={() => setUploadOpen(true)}
+                className="btn-pill-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium cursor-pointer"
+              >
+                <UploadCloud className="w-3.5 h-3.5 text-sky-300" />
+                Upload CSV
+              </button>
             </div>
           </div>
 
-          {/* Dataset Selector & Upload */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={selectedId}
-              onChange={(e) => {
-                setSelectedId(e.target.value);
-                setLoadedRun(null);
-              }}
-              className="rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-100 max-w-xs"
-            >
-              {datasets.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.row_count.toLocaleString()} rows)
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/60 hover:text-cyan-200 transition cursor-pointer"
-            >
-              <UploadCloud className="w-3.5 h-3.5 text-cyan-400" />
-              Upload CSV
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
-          {[
-            { id: "live", label: "Live Stream & Model Race", icon: Activity },
-            {
-              id: "inspector",
-              label: "Statistical Deep-Dive (KS + ECDF)",
-              icon: Microscope,
-            },
-            {
-              id: "dataset",
-              label: "Dataset & Quality Audit",
-              icon: Database,
-            },
-            {
-              id: "history",
-              label: `Run History & Reports (${runs.length})`,
-              icon: History,
-            },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id as TabId)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 transition whitespace-nowrap cursor-pointer ${
-                  active
-                    ? "border-cyan-400 text-cyan-300"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
+          {/* Single-row Pill Navigation Dock */}
+          <nav className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            {[
+              { id: "live", label: "Live Stream & Model Race", icon: Activity },
+              {
+                id: "inspector",
+                label: "Statistical Deep-Dive (KS + ECDF)",
+                icon: Microscope,
+              },
+              {
+                id: "dataset",
+                label: "Dataset & Quality Audit",
+                icon: Database,
+              },
+              {
+                id: "history",
+                label: `Run History & Reports (${runs.length})`,
+                icon: History,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id as TabId)}
+                  className={`inline-flex items-center gap-2 px-4 py-1.5 text-xs whitespace-nowrap rounded-full transition cursor-pointer ${
+                    active
+                      ? "bg-white/95 text-slate-900 font-semibold shadow-md"
+                      : "bg-slate-950/30 text-slate-100/90 border border-white/15 hover:bg-slate-950/45"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {backendError ? (
-          <div className="glass-panel rounded-xl p-6 border-rose-500/40 text-sm text-rose-200 space-y-2">
-            <div className="font-semibold">Backend Connection Error</div>
-            <p className="text-xs text-rose-300/90">{backendError}</p>
-            <p className="text-xs text-slate-400">
+          <div className="glass-panel p-6 text-sm text-rose-200 space-y-2">
+            <div className="font-semibold text-white">Backend Connection Error</div>
+            <p className="text-xs text-rose-200/90">{backendError}</p>
+            <p className="text-xs text-slate-200">
               Start FastAPI with:{" "}
-              <code className="bg-slate-900 px-1.5 py-0.5 rounded">
+              <code className="bg-slate-950/50 px-2 py-0.5 rounded-full border border-white/15">
                 uvicorn backend.app.main:app --reload
               </code>
             </p>
           </div>
         ) : !activeDataset ? (
-          <div className="glass-panel rounded-xl p-10 text-center text-sm text-slate-400">
+          <div className="glass-panel p-10 text-center text-sm text-slate-200">
             Loading StreamGuard workspace...
           </div>
         ) : (

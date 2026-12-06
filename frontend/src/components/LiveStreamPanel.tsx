@@ -30,13 +30,13 @@ interface LiveStreamPanelProps {
 }
 
 const FEATURE_COLORS = [
-  "#38bdf8",
-  "#a78bfa",
-  "#f472b6",
-  "#fbbf24",
-  "#34d399",
-  "#fb7185",
-  "#818cf8",
+  "#38BDF8",
+  "#FBBF24",
+  "#FB7185",
+  "#34D399",
+  "#C4B5FD",
+  "#F472B6",
+  "#93C5FD",
 ];
 
 export function LiveStreamPanel({
@@ -57,7 +57,6 @@ export function LiveStreamPanel({
 
   const wsRef = useRef<WebSocket | null>(null);
 
-  // Sync defaults when switching datasets
   useEffect(() => {
     wsRef.current?.close();
     wsRef.current = null;
@@ -68,7 +67,6 @@ export function LiveStreamPanel({
     setSavedRunId(null);
   }, [dataset.id, dataset.default_chunk_size]);
 
-  // Hydrate viewer when a saved run is selected from History
   useEffect(() => {
     if (!loadedRun) return;
     wsRef.current?.close();
@@ -208,7 +206,6 @@ export function LiveStreamPanel({
     [chunks]
   );
 
-  // Chart 1: 3-way Model Race + Confidence Estimate + Retrain markers
   const raceOption: echarts.EChartsOption = useMemo(() => {
     const labels = chunks.map((c) => `#${c.chunk_idx}`);
     const retrainLines = chunks
@@ -222,30 +219,30 @@ export function LiveStreamPanel({
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(15,23,42,0.95)",
-        borderColor: "rgba(148,163,184,0.25)",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       legend: {
         top: 4,
-        textStyle: { color: "#cbd5e1", fontSize: 12 },
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       grid: { left: 48, right: 24, top: 44, bottom: 32 },
       xAxis: {
         type: "category",
         data: labels,
-        axisLine: { lineStyle: { color: "#334155" } },
-        axisLabel: { color: "#94a3b8", fontSize: 11 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 11 },
       },
       yAxis: {
         type: "value",
         min: 0.25,
         max: 1.0,
         axisLabel: {
-          color: "#94a3b8",
+          color: "#E2E8F0",
           formatter: (v: number) => `${Math.round(v * 100)}%`,
         },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.45)" } },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
       series: [
         {
@@ -253,8 +250,8 @@ export function LiveStreamPanel({
           type: "line",
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#fb7185" },
-          itemStyle: { color: "#fb7185" },
+          lineStyle: { width: 2.3, color: "#FB7185" },
+          itemStyle: { color: "#FB7185" },
           data: chunks.map((c) => c.static.accuracy),
         },
         {
@@ -262,12 +259,12 @@ export function LiveStreamPanel({
           type: "line",
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.8, color: "#34d399" },
-          itemStyle: { color: "#34d399" },
+          lineStyle: { width: 3.0, color: "#34D399" },
+          itemStyle: { color: "#34D399" },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(52,211,153,0.20)" },
-              { offset: 1, color: "rgba(52,211,153,0.0)" },
+              { offset: 0, color: "rgba(52, 211, 153, 0.26)" },
+              { offset: 1, color: "rgba(52, 211, 153, 0.0)" },
             ]),
           },
           data: chunks.map((c) => c.adaptive.accuracy),
@@ -278,10 +275,10 @@ export function LiveStreamPanel({
                   label: {
                     show: true,
                     formatter: "Retrain",
-                    color: "#fbbf24",
+                    color: "#FBBF24",
                     fontSize: 10,
                   },
-                  lineStyle: { color: "#f59e0b", type: "dashed", width: 1.3 },
+                  lineStyle: { color: "#FBBF24", type: "dashed", width: 1.4 },
                   data: retrainLines,
                 }
               : undefined,
@@ -291,8 +288,8 @@ export function LiveStreamPanel({
           type: "line",
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#38bdf8" },
-          itemStyle: { color: "#38bdf8" },
+          lineStyle: { width: 2.4, color: "#38BDF8" },
+          itemStyle: { color: "#38BDF8" },
           data: chunks.map((c) => c.online.accuracy),
         },
         {
@@ -300,15 +297,14 @@ export function LiveStreamPanel({
           type: "line",
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 1.6, type: "dashed", color: "#94a3b8" },
-          itemStyle: { color: "#94a3b8" },
+          lineStyle: { width: 1.7, type: "dashed", color: "#CBD5E1" },
+          itemStyle: { color: "#CBD5E1" },
           data: chunks.map((c) => c.static.estimated_accuracy),
         },
       ],
     };
   }, [chunks]);
 
-  // Chart 2: Feature KS-Statistic Timeline
   const ksTimelineOption: echarts.EChartsOption = useMemo(() => {
     const labels = chunks.map((c) => `#${c.chunk_idx}`);
     const features = dataset.feature_cols;
@@ -316,27 +312,27 @@ export function LiveStreamPanel({
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(15,23,42,0.95)",
-        borderColor: "rgba(148,163,184,0.25)",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       legend: {
         top: 2,
-        textStyle: { color: "#cbd5e1", fontSize: 11 },
+        textStyle: { color: "#F8FAFC", fontSize: 11 },
       },
       grid: { left: 44, right: 16, top: 42, bottom: 28 },
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
-        axisLine: { lineStyle: { color: "#334155" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
       },
       yAxis: {
         type: "value",
         min: 0,
         max: 1,
-        axisLabel: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.45)" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
       series: features.map((feat, idx) => ({
         name: feat,
@@ -344,7 +340,7 @@ export function LiveStreamPanel({
         smooth: 0.2,
         showSymbol: false,
         lineStyle: {
-          width: 1.8,
+          width: 2.0,
           color: FEATURE_COLORS[idx % FEATURE_COLORS.length],
         },
         itemStyle: { color: FEATURE_COLORS[idx % FEATURE_COLORS.length] },
@@ -355,10 +351,10 @@ export function LiveStreamPanel({
                 symbol: ["none", "none"],
                 label: {
                   formatter: `Trigger (${ksTrigger})`,
-                  color: "#f43f5e",
+                  color: "#FB7185",
                   fontSize: 10,
                 },
-                lineStyle: { color: "#f43f5e", type: "dashed" },
+                lineStyle: { color: "#FB7185", type: "dashed" },
                 data: [{ yAxis: ksTrigger }],
               }
             : undefined,
@@ -366,7 +362,6 @@ export function LiveStreamPanel({
     };
   }, [chunks, dataset.feature_cols, ksTrigger]);
 
-  // Chart 3: Multivariate PCA Reconstruction Error
   const pcaOption: echarts.EChartsOption = useMemo(() => {
     const labels = chunks.map((c) => `#${c.chunk_idx}`);
     const threshold = chunks[0]?.drift.pca.threshold ?? 0;
@@ -374,21 +369,21 @@ export function LiveStreamPanel({
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(15,23,42,0.95)",
-        borderColor: "rgba(148,163,184,0.25)",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       grid: { left: 52, right: 16, top: 24, bottom: 28 },
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
-        axisLine: { lineStyle: { color: "#334155" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
       },
       yAxis: {
         type: "value",
-        axisLabel: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.45)" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
       series: [
         {
@@ -396,8 +391,8 @@ export function LiveStreamPanel({
           type: "line",
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#a78bfa" },
-          areaStyle: { color: "rgba(167,139,250,0.16)" },
+          lineStyle: { width: 2.4, color: "#38BDF8" },
+          areaStyle: { color: "rgba(56, 189, 248, 0.18)" },
           data: chunks.map((c) => c.drift.pca.reconstruction_mse),
           markLine:
             threshold > 0
@@ -405,10 +400,10 @@ export function LiveStreamPanel({
                   symbol: ["none", "none"],
                   label: {
                     formatter: "PCA Threshold",
-                    color: "#f59e0b",
+                    color: "#FBBF24",
                     fontSize: 10,
                   },
-                  lineStyle: { color: "#f59e0b", type: "dashed" },
+                  lineStyle: { color: "#FBBF24", type: "dashed" },
                   data: [{ yAxis: threshold }],
                 }
               : undefined,
@@ -420,12 +415,12 @@ export function LiveStreamPanel({
   return (
     <div className="space-y-5">
       {/* Control Bar */}
-      <div className="glass-panel rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           {status !== "streaming" && status !== "paused" ? (
             <button
               onClick={startLiveStream}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+              className="btn-pill-primary inline-flex items-center gap-2 px-5 py-2 text-sm cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               Start Live Stream
@@ -434,7 +429,7 @@ export function LiveStreamPanel({
             <>
               <button
                 onClick={togglePause}
-                className="inline-flex items-center gap-2 rounded-lg bg-amber-500/90 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+                className="btn-pill-primary inline-flex items-center gap-2 px-4 py-2 text-sm cursor-pointer"
               >
                 {status === "streaming" ? (
                   <>
@@ -448,9 +443,9 @@ export function LiveStreamPanel({
               </button>
               <button
                 onClick={stopStream}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-sm font-medium text-rose-300 hover:bg-rose-500/25 transition cursor-pointer"
+                className="btn-pill-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm text-rose-200 cursor-pointer"
               >
-                <Square className="w-3.5 h-3.5 fill-current" /> Stop
+                <Square className="w-3.5 h-3.5 fill-current text-rose-300" /> Stop
               </button>
             </>
           )}
@@ -458,9 +453,9 @@ export function LiveStreamPanel({
           <button
             onClick={handleInstantBatch}
             disabled={batchLoading}
-            className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50 transition cursor-pointer"
+            className="btn-pill-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer"
           >
-            <Zap className="w-4 h-4" />
+            <Zap className="w-4 h-4 text-sky-300" />
             {batchLoading ? "Running..." : "Instant Full Race"}
           </button>
 
@@ -469,17 +464,17 @@ export function LiveStreamPanel({
               href={`${API_BASE}/api/runs/${savedRunId}/report?format=html`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600/70 bg-slate-800/70 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 transition"
+              className="btn-pill-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
             >
-              <FileDown className="w-4 h-4 text-emerald-400" />
+              <FileDown className="w-4 h-4 text-emerald-300" />
               Audit Report #{savedRunId}
             </a>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-100">
           <div className="flex items-center gap-1.5">
-            <FastForward className="w-3.5 h-3.5 text-slate-400" />
+            <FastForward className="w-3.5 h-3.5 text-slate-200" />
             <span>Speed:</span>
             {[
               { label: "1x", ms: 260 },
@@ -489,10 +484,10 @@ export function LiveStreamPanel({
               <button
                 key={sp.label}
                 onClick={() => changeSpeed(sp.ms)}
-                className={`px-2 py-1 rounded border cursor-pointer transition ${
+                className={`px-3 py-1 rounded-full cursor-pointer transition ${
                   speedMs === sp.ms
-                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                    : "border-slate-700 bg-slate-900/60 text-slate-400 hover:text-slate-200"
+                    ? "bg-white/95 text-slate-900 font-semibold"
+                    : "bg-slate-950/35 text-slate-100 border border-white/20 hover:bg-slate-950/55"
                 }`}
               >
                 {sp.label}
@@ -509,7 +504,7 @@ export function LiveStreamPanel({
               step={100}
               value={chunkSize}
               onChange={(e) => setChunkSize(Number(e.target.value) || 400)}
-              className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
+              className="glass-input w-20 px-3 py-1 text-center"
             />
           </label>
 
@@ -522,55 +517,55 @@ export function LiveStreamPanel({
               step={0.02}
               value={ksTrigger}
               onChange={(e) => setKsTrigger(Number(e.target.value) || 0.18)}
-              className="w-16 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
+              className="glass-input w-16 px-2.5 py-1 text-center"
             />
           </label>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
+        <div className="glass-panel border-rose-300/40 px-4 py-3 text-sm text-rose-200">
           {errorMsg}
         </div>
       )}
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
+        <div className="glass-panel p-5">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
             <span>Static Baseline RF</span>
-            <Activity className="w-4 h-4 text-rose-400" />
+            <Activity className="w-4 h-4 text-[#FB7185]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-100">
+            <span className="text-2xl font-bold text-white">
               {staticAcc !== null ? `${staticAcc.toFixed(2)}%` : "—"}
             </span>
             {latest && (
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-200/80">
                 CBPE Est: {(latest.static.estimated_accuracy * 100).toFixed(1)}%
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-200/75">
             Trained once on initial reference window
           </p>
         </div>
 
-        <div className="glass-panel rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
+        <div className="glass-panel p-5">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
             <span>Adaptive Retrain RF</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-[#34D399]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-emerald-400">
+            <span className="text-2xl font-bold text-[#34D399]">
               {adaptiveAcc !== null ? `${adaptiveAcc.toFixed(2)}%` : "—"}
             </span>
             {adaptiveGain !== null && (
               <span
-                className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   adaptiveGain >= 0
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-rose-500/20 text-rose-300"
+                    ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/35"
+                    : "bg-rose-400/20 text-rose-200 border border-rose-300/35"
                 }`}
               >
                 {adaptiveGain >= 0 ? "+" : ""}
@@ -578,26 +573,26 @@ export function LiveStreamPanel({
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-200/75">
             Purges stale history &amp; retrains on drift
           </p>
         </div>
 
-        <div className="glass-panel rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
+        <div className="glass-panel p-5">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
             <span>Online Learner (HAT)</span>
-            <RefreshCw className="w-4 h-4 text-cyan-400" />
+            <RefreshCw className="w-4 h-4 text-[#38BDF8]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-cyan-400">
+            <span className="text-2xl font-bold text-[#38BDF8]">
               {onlineAcc !== null ? `${onlineAcc.toFixed(2)}%` : "—"}
             </span>
             {onlineGain !== null && (
               <span
-                className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   onlineGain >= 0
-                    ? "bg-cyan-500/20 text-cyan-300"
-                    : "bg-rose-500/20 text-rose-300"
+                    ? "bg-sky-400/20 text-sky-200 border border-sky-300/35"
+                    : "bg-rose-400/20 text-rose-200 border border-rose-300/35"
                 }`}
               >
                 {onlineGain >= 0 ? "+" : ""}
@@ -605,29 +600,29 @@ export function LiveStreamPanel({
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-200/75">
             Hoeffding Adaptive Tree (sample-by-sample)
           </p>
         </div>
 
-        <div className="glass-panel rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
+        <div className="glass-panel p-5">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
             <span>Drift Alerts &amp; Retrains</span>
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
+            <AlertTriangle className="w-4 h-4 text-[#FBBF24]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-amber-300">
+            <span className="text-2xl font-bold text-[#FBBF24]">
               {latest
                 ? `${latest.totals.drift_alerts} / ${latest.totals.retrains}`
                 : "—"}
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-200/80">
               {latest
                 ? `Chunk ${latest.chunk_idx + 1}/${latest.total_chunks}`
                 : "Ready"}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-200/75">
             {latest
               ? `${latest.totals.samples_processed.toLocaleString()} samples streamed`
               : "Click Start Live Stream to begin"}
@@ -636,94 +631,100 @@ export function LiveStreamPanel({
       </div>
 
       {/* Main Model Race Chart */}
-      <div className="glass-panel rounded-xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div className="glass-panel p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
+            <h2 className="text-base font-semibold text-white">
               Live Model Race — Accuracy Over Streaming Chunks
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-200/80">
               Comparing Static Baseline vs. ADWIN/KS-Triggered Retraining vs.
               Online Hoeffding Adaptive Tree ({dataset.name})
             </p>
           </div>
           <span
-            className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold border ${
               status === "streaming"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 animate-pulse"
+                ? "border-emerald-300/50 bg-emerald-400/20 text-emerald-100 animate-pulse"
                 : status === "completed"
-                ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
-                : "border-slate-700 bg-slate-800/70 text-slate-400"
+                ? "border-white/35 bg-white/15 text-white"
+                : "border-white/20 bg-slate-950/35 text-slate-200"
             }`}
           >
             {status.toUpperCase()}
           </span>
         </div>
 
-        {chunks.length === 0 ? (
-          <div className="h-[320px] flex flex-col items-center justify-center text-slate-400 text-sm border border-dashed border-slate-700/70 rounded-lg">
-            <p>
-              Press <strong className="text-emerald-400">Start Live Stream</strong>{" "}
-              for chunk-by-chunk WebSocket playback or{" "}
-              <strong className="text-cyan-400">Instant Full Race</strong>.
-            </p>
-          </div>
-        ) : (
-          <EChartBox option={raceOption} height={330} />
-        )}
-      </div>
-
-      {/* Bottom Split: Feature KS Timeline + PCA & Drift Event Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="glass-panel rounded-xl p-5 lg:col-span-7">
-          <h3 className="text-sm font-semibold text-slate-100">
-            Feature Covariate Drift Timeline (KS Statistic vs. Reference)
-          </h3>
-          <p className="text-xs text-slate-400 mb-2">
-            Tracks individual feature distribution distance (KS D) across chunks
-          </p>
+        <div className="chart-well p-2">
           {chunks.length === 0 ? (
-            <div className="h-[260px] flex items-center justify-center text-xs text-slate-500">
-              Waiting for stream chunks...
+            <div className="h-[320px] flex flex-col items-center justify-center text-slate-200/90 text-sm">
+              <p>
+                Press <strong className="text-white">Start Live Stream</strong>{" "}
+                for chunk-by-chunk WebSocket playback or{" "}
+                <strong className="text-[#38BDF8]">Instant Full Race</strong>.
+              </p>
             </div>
           ) : (
-            <EChartBox option={ksTimelineOption} height={265} />
+            <EChartBox option={raceOption} height={330} />
           )}
         </div>
+      </div>
 
-        <div className="glass-panel rounded-xl p-5 lg:col-span-5 flex flex-col gap-4">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-100">
-              Multivariate PCA Reconstruction Error
-            </h3>
-            <p className="text-xs text-slate-400 mb-1">
-              Detects joint feature-correlation shifts
-            </p>
+      {/* Bottom Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="glass-panel p-5 lg:col-span-7">
+          <h3 className="text-sm font-semibold text-white">
+            Feature Covariate Drift Timeline (KS Statistic vs. Reference)
+          </h3>
+          <p className="text-xs text-slate-200/80 mb-3">
+            Tracks individual feature distribution distance (KS D) across chunks
+          </p>
+          <div className="chart-well p-2">
             {chunks.length === 0 ? (
-              <div className="h-[130px] flex items-center justify-center text-xs text-slate-500">
+              <div className="h-[260px] flex items-center justify-center text-xs text-slate-300">
                 Waiting for stream chunks...
               </div>
             ) : (
-              <EChartBox option={pcaOption} height={145} />
+              <EChartBox option={ksTimelineOption} height={265} />
             )}
           </div>
+        </div>
 
-          <div className="border-t border-slate-800 pt-3 flex-1">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+        <div className="glass-panel p-5 lg:col-span-5 flex flex-col gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white">
+              Multivariate PCA Reconstruction Error
+            </h3>
+            <p className="text-xs text-slate-200/80 mb-2">
+              Detects joint feature-correlation shifts
+            </p>
+            <div className="chart-well p-2">
+              {chunks.length === 0 ? (
+                <div className="h-[135px] flex items-center justify-center text-xs text-slate-300">
+                  Waiting for stream chunks...
+                </div>
+              ) : (
+                <EChartBox option={pcaOption} height={145} />
+              )}
+            </div>
+          </div>
+
+          <div className="border-t border-white/15 pt-3 flex-1">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200 mb-2">
               Drift Event Log ({driftEvents.length})
             </h4>
             <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
               {driftEvents.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-300/80">
                   No drift events triggered yet.
                 </p>
               ) : (
                 driftEvents.map((ev) => (
                   <div
                     key={`${ev.chunk_idx}-${ev.reason}`}
-                    className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs"
+                    className="rounded-2xl border border-amber-300/35 bg-slate-950/35 px-3.5 py-2 text-xs"
                   >
-                    <div className="flex items-center justify-between font-semibold text-amber-300">
+                    <div className="flex items-center justify-between font-semibold text-[#FBBF24]">
                       <span>
                         Chunk #{ev.chunk_idx} ({ev.start_row.toLocaleString()}–
                         {ev.end_row.toLocaleString()})
@@ -732,7 +733,7 @@ export function LiveStreamPanel({
                         {ev.retrained ? "Retrained" : "Alert Only"}
                       </span>
                     </div>
-                    <div className="text-slate-300 mt-0.5">{ev.reason}</div>
+                    <div className="text-slate-100 mt-0.5">{ev.reason}</div>
                   </div>
                 ))
               )}

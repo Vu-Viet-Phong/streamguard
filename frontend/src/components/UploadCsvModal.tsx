@@ -95,16 +95,16 @@ export function UploadCsvModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="glass-panel w-full max-w-xl rounded-2xl p-6 space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4">
+      <div className="glass-panel-strong w-full max-w-xl p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-base font-semibold text-slate-100">
-            <UploadCloud className="w-5 h-5 text-cyan-400" />
+          <div className="flex items-center gap-2 text-base font-semibold text-white">
+            <UploadCloud className="w-5 h-5 text-[#38BDF8]" />
             Upload Custom Stream CSV
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer"
+            className="rounded-full p-1.5 text-slate-200 hover:bg-white/15 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -114,36 +114,36 @@ export function UploadCsvModal({
           type="file"
           accept=".csv"
           onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-          className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-500/20 file:px-3 file:py-2 file:text-cyan-200 hover:file:bg-cyan-500/30"
+          className="block w-full text-xs text-slate-100 file:mr-3 file:rounded-full file:border-0 file:bg-white/90 file:px-4 file:py-1.5 file:font-semibold file:text-slate-900 hover:file:bg-white cursor-pointer"
         />
 
         {columns.length > 0 && (
           <div className="space-y-3 text-xs">
-            <div className="text-slate-400">
-              Detected <strong className="text-slate-200">{rowCount.toLocaleString()}</strong> rows &amp;{" "}
-              <strong className="text-slate-200">{columns.length}</strong> columns.
+            <div className="text-slate-200">
+              Detected <strong className="text-white">{rowCount.toLocaleString()}</strong> rows &amp;{" "}
+              <strong className="text-white">{columns.length}</strong> columns.
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
-                <span className="text-slate-300">Dataset Name</span>
+                <span className="text-slate-200">Dataset Name</span>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                  className="glass-input w-full px-3.5 py-1.5"
                 />
               </label>
 
               <label className="space-y-1">
-                <span className="text-slate-300">Chronological Order Col (optional)</span>
+                <span className="text-slate-200">Chronological Order Col (optional)</span>
                 <select
                   value={orderCol}
                   onChange={(e) => setOrderCol(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                  className="glass-input w-full px-3.5 py-1.5"
                 >
-                  <option value="">Keep row order</option>
+                  <option value="" className="bg-slate-900">Keep row order</option>
                   {columns.map((c) => (
-                    <option key={c.name} value={c.name}>
+                    <option key={c.name} value={c.name} className="bg-slate-900">
                       {c.name}
                     </option>
                   ))}
@@ -151,14 +151,14 @@ export function UploadCsvModal({
               </label>
 
               <label className="space-y-1">
-                <span className="text-slate-300">Binary Target Column</span>
+                <span className="text-slate-200">Binary Target Column</span>
                 <select
                   value={targetCol}
                   onChange={(e) => setTargetCol(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                  className="glass-input w-full px-3.5 py-1.5"
                 >
                   {columns.map((c) => (
-                    <option key={c.name} value={c.name}>
+                    <option key={c.name} value={c.name} className="bg-slate-900">
                       {c.name} ({c.sample_values.slice(0, 2).join(", ")})
                     </option>
                   ))}
@@ -166,17 +166,17 @@ export function UploadCsvModal({
               </label>
 
               <label className="space-y-1">
-                <span className="text-slate-300">Positive Class Label</span>
+                <span className="text-slate-200">Positive Class Label</span>
                 <input
                   value={positiveLabel}
                   onChange={(e) => setPositiveLabel(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                  className="glass-input w-full px-3.5 py-1.5"
                 />
               </label>
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-slate-300">Numeric Feature Columns</span>
+              <span className="text-slate-200">Numeric Feature Columns</span>
               <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                 {columns
                   .filter((c) => c.name !== targetCol && c.name !== orderCol)
@@ -187,10 +187,10 @@ export function UploadCsvModal({
                         key={c.name}
                         type="button"
                         onClick={() => toggleFeature(c.name)}
-                        className={`rounded border px-2 py-1 cursor-pointer ${
+                        className={`rounded-full px-3 py-1 cursor-pointer transition ${
                           selected
-                            ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
-                            : "border-slate-700 bg-slate-900 text-slate-400"
+                            ? "bg-white/95 text-slate-900 font-semibold"
+                            : "bg-slate-950/35 text-slate-200 border border-white/20"
                         }`}
                       >
                         {c.name}
@@ -203,7 +203,7 @@ export function UploadCsvModal({
         )}
 
         {error && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+          <div className="rounded-2xl border border-rose-300/45 bg-rose-500/20 px-3 py-2 text-xs text-rose-100">
             {error}
           </div>
         )}
@@ -211,14 +211,14 @@ export function UploadCsvModal({
         <div className="flex justify-end gap-2 pt-2">
           <button
             onClick={onClose}
-            className="rounded-lg border border-slate-700 px-3.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+            className="btn-pill-secondary px-4 py-1.5 text-xs cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={loading || !file}
-            className="rounded-lg bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50 cursor-pointer"
+            className="btn-pill-primary px-5 py-1.5 text-xs disabled:opacity-50 cursor-pointer"
           >
             {loading ? "Processing..." : "Register Stream"}
           </button>

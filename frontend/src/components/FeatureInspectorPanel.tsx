@@ -79,34 +79,33 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
     );
   }, [data, selectedFeature]);
 
-  // KDE Distribution Overlay Chart
   const kdeOption: echarts.EChartsOption = useMemo(() => {
     const pts = activeFeature?.kde_points || [];
     return {
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(15,23,42,0.95)",
-        borderColor: "rgba(148,163,184,0.25)",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       legend: {
         top: 2,
-        textStyle: { color: "#cbd5e1", fontSize: 12 },
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       grid: { left: 48, right: 20, top: 38, bottom: 32 },
       xAxis: {
         type: "category",
         data: pts.map((p) => p.x.toFixed(3)),
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
-        axisLine: { lineStyle: { color: "#334155" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
       },
       yAxis: {
         type: "value",
         name: "Density",
-        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-        axisLabel: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.45)" } },
+        nameTextStyle: { color: "#E2E8F0", fontSize: 11 },
+        axisLabel: { color: "#E2E8F0", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
       series: [
         {
@@ -114,8 +113,8 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           type: "line",
           smooth: true,
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#38bdf8" },
-          areaStyle: { color: "rgba(56,189,248,0.22)" },
+          lineStyle: { width: 2.4, color: "#38BDF8" },
+          areaStyle: { color: "rgba(56, 189, 248, 0.26)" },
           data: pts.map((p) => p.ref_density),
         },
         {
@@ -123,15 +122,14 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           type: "line",
           smooth: true,
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#34d399" },
-          areaStyle: { color: "rgba(52,211,153,0.20)" },
+          lineStyle: { width: 2.4, color: "#34D399" },
+          areaStyle: { color: "rgba(52, 211, 153, 0.24)" },
           data: pts.map((p) => p.cur_density),
         },
       ],
     };
   }, [activeFeature, data]);
 
-  // Empirical CDF Chart with exact KS D-max vertical segment!
   const ecdfOption: echarts.EChartsOption = useMemo(() => {
     const pts = activeFeature?.ecdf_points || [];
     const dMax = activeFeature?.d_max;
@@ -139,30 +137,30 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(15,23,42,0.95)",
-        borderColor: "rgba(148,163,184,0.25)",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       legend: {
         top: 2,
-        textStyle: { color: "#cbd5e1", fontSize: 12 },
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
       grid: { left: 48, right: 24, top: 38, bottom: 32 },
       xAxis: {
         type: "value",
         scale: true,
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
-        axisLine: { lineStyle: { color: "#334155" } },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.25)" } },
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.08)" } },
       },
       yAxis: {
         type: "value",
         min: 0,
         max: 1,
         name: "ECDF",
-        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-        axisLabel: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(51,65,85,0.45)" } },
+        nameTextStyle: { color: "#E2E8F0", fontSize: 11 },
+        axisLabel: { color: "#E2E8F0", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
       series: [
         {
@@ -170,7 +168,7 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           type: "line",
           step: "end",
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#38bdf8" },
+          lineStyle: { width: 2.4, color: "#38BDF8" },
           data: pts.map((p) => [p.x, p.ref_cdf]),
         },
         {
@@ -178,7 +176,7 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           type: "line",
           step: "end",
           showSymbol: false,
-          lineStyle: { width: 2.2, color: "#34d399" },
+          lineStyle: { width: 2.4, color: "#34D399" },
           data: pts.map((p) => [p.x, p.cur_cdf]),
         },
         ...(dMax
@@ -187,8 +185,12 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
                 name: `KS D-max (${dMax.d_stat.toFixed(4)})`,
                 type: "line" as const,
                 symbolSize: 8,
-                lineStyle: { width: 2.6, type: "dashed" as const, color: "#f43f5e" },
-                itemStyle: { color: "#f43f5e" },
+                lineStyle: {
+                  width: 2.8,
+                  type: "dashed" as const,
+                  color: "#FB7185",
+                },
+                itemStyle: { color: "#FB7185" },
                 data: [
                   [dMax.x, dMax.ref_cdf],
                   [dMax.x, dMax.cur_cdf],
@@ -203,11 +205,11 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
   return (
     <div className="space-y-5">
       {/* Phase Comparison Controls */}
-      <div className="glass-panel rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <div className="flex items-center gap-2">
-            <Microscope className="w-4 h-4 text-cyan-400" />
-            <span className="font-semibold text-slate-200">
+            <Microscope className="w-4 h-4 text-[#38BDF8]" />
+            <span className="font-semibold text-white">
               Statistical Window Comparator
             </span>
           </div>
@@ -215,24 +217,24 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           <select
             value={refPhase}
             onChange={(e) => setRefPhase(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200"
+            className="glass-input px-3.5 py-1.5 text-xs cursor-pointer"
           >
             {phases.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={p.id} className="bg-slate-900">
                 Ref: {p.label}
               </option>
             ))}
           </select>
 
-          <span className="text-slate-500 text-xs">vs.</span>
+          <span className="text-slate-200/80 text-xs">vs.</span>
 
           <select
             value={curPhase}
             onChange={(e) => setCurPhase(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200"
+            className="glass-input px-3.5 py-1.5 text-xs cursor-pointer"
           >
             {phases.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={p.id} className="bg-slate-900">
                 Cur: {p.label}
               </option>
             ))}
@@ -241,27 +243,33 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
           <select
             value={alpha}
             onChange={(e) => setAlpha(Number(e.target.value))}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200"
+            className="glass-input px-3.5 py-1.5 text-xs cursor-pointer"
           >
-            <option value={0.05}>α = 0.05</option>
-            <option value={0.01}>α = 0.01</option>
-            <option value={0.001}>α = 0.001</option>
+            <option value={0.05} className="bg-slate-900">
+              α = 0.05
+            </option>
+            <option value={0.01} className="bg-slate-900">
+              α = 0.01
+            </option>
+            <option value={0.001} className="bg-slate-900">
+              α = 0.001
+            </option>
           </select>
         </div>
 
         {data && (
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="rounded-md bg-slate-800/80 border border-slate-700 px-2.5 py-1 text-slate-300">
+            <span className="rounded-full bg-slate-950/40 border border-white/25 px-3 py-1 text-white">
               Drifted Features:{" "}
-              <strong className="text-amber-300">
+              <strong className="text-[#FBBF24]">
                 {data.drifted_features}/{data.total_features}
               </strong>
             </span>
             <span
-              className={`rounded-md border px-2.5 py-1 ${
+              className={`rounded-full border px-3 py-1 font-medium ${
                 data.multivariate_pca.drift_detected
-                  ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
-                  : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                  ? "border-rose-300/45 bg-rose-500/20 text-rose-100"
+                  : "border-emerald-300/45 bg-emerald-500/20 text-emerald-100"
               }`}
             >
               PCA MSE Ratio:{" "}
@@ -272,7 +280,7 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
+        <div className="glass-panel border-rose-300/40 px-4 py-3 text-sm text-rose-200">
           {error}
         </div>
       )}
@@ -286,18 +294,22 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
               <button
                 key={f.feature}
                 onClick={() => setSelectedFeature(f.feature)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition ${
+                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs cursor-pointer transition ${
                   active
-                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                    : "border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500"
+                    ? "bg-white/95 text-slate-900 font-semibold shadow-md"
+                    : "bg-slate-950/35 text-slate-100 border border-white/20 hover:bg-slate-950/55"
                 }`}
               >
                 <span>{f.feature}</span>
                 <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] ${
-                    f.drift_detected
-                      ? "bg-rose-500/25 text-rose-300"
-                      : "bg-emerald-500/25 text-emerald-300"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    active
+                      ? f.drift_detected
+                        ? "bg-rose-500/20 text-rose-800"
+                        : "bg-emerald-500/20 text-emerald-800"
+                      : f.drift_detected
+                      ? "bg-rose-400/25 text-rose-200"
+                      : "bg-emerald-400/25 text-emerald-200"
                   }`}
                 >
                   D={f.ks_statistic.toFixed(3)}
@@ -308,10 +320,9 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
         </div>
       )}
 
-      {/* Quality Flag Warning for Selected Feature */}
       {activeFeature?.quality_flag && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+        <div className="glass-panel border-amber-300/40 px-4 py-3 text-xs text-amber-100 flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-[#FBBF24] shrink-0" />
           <span>
             <strong>Data Quality Alert ({activeFeature.quality_flag}):</strong>{" "}
             One window has zero variance (constant imputed value), which inflates
@@ -320,111 +331,115 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
         </div>
       )}
 
-      {/* Charts: KDE + ECDF D-max */}
+      {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="glass-panel rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-100">
+        <div className="glass-panel p-5">
+          <h3 className="text-sm font-semibold text-white">
             Probability Density Overlay (KDE) — {activeFeature?.feature}
           </h3>
-          <p className="text-xs text-slate-400 mb-2">
+          <p className="text-xs text-slate-200/80 mb-3">
             Compares smoothed distributions between Reference and Comparison
             windows
           </p>
-          {loading || !activeFeature ? (
-            <div className="h-[290px] flex items-center justify-center text-xs text-slate-500">
-              Computing KDE...
-            </div>
-          ) : (
-            <EChartBox option={kdeOption} height={295} />
-          )}
+          <div className="chart-well p-2">
+            {loading || !activeFeature ? (
+              <div className="h-[290px] flex items-center justify-center text-xs text-slate-300">
+                Computing KDE...
+              </div>
+            ) : (
+              <EChartBox option={kdeOption} height={295} />
+            )}
+          </div>
         </div>
 
-        <div className="glass-panel rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-100">
+        <div className="glass-panel p-5">
+          <h3 className="text-sm font-semibold text-white">
             Empirical CDF &amp; Exact KS D-max Gap — {activeFeature?.feature}
           </h3>
-          <p className="text-xs text-slate-400 mb-2">
-            Dashed red vertical line shows max vertical CDF separation (D ={" "}
+          <p className="text-xs text-slate-200/80 mb-3">
+            Dashed rose vertical line marks max CDF separation (D ={" "}
             {activeFeature?.ks_statistic.toFixed(4)}, p ={" "}
             {activeFeature?.p_value})
           </p>
-          {loading || !activeFeature ? (
-            <div className="h-[290px] flex items-center justify-center text-xs text-slate-500">
-              Computing ECDF...
-            </div>
-          ) : (
-            <EChartBox option={ecdfOption} height={295} />
-          )}
+          <div className="chart-well p-2">
+            {loading || !activeFeature ? (
+              <div className="h-[290px] flex items-center justify-center text-xs text-slate-300">
+                Computing ECDF...
+              </div>
+            ) : (
+              <EChartBox option={ecdfOption} height={295} />
+            )}
+          </div>
         </div>
       </div>
 
       {/* Multi-Metric Audit Table */}
       {data && (
-        <div className="glass-panel rounded-xl p-5 overflow-x-auto">
-          <h3 className="text-sm font-semibold text-slate-100 mb-3">
+        <div className="glass-panel p-5 overflow-x-auto">
+          <h3 className="text-sm font-semibold text-white mb-3">
             Full Univariate Drift Matrix (p &lt; {alpha})
           </h3>
-          <table className="w-full text-left text-xs">
+          <table className="glass-table w-full text-left text-xs rounded-xl overflow-hidden">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase">
-                <th className="py-2 pr-4">Feature</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4">KS D-Stat</th>
-                <th className="py-2 pr-4">p-value</th>
-                <th className="py-2 pr-4">JS Dist</th>
-                <th className="py-2 pr-4">Wasserstein</th>
-                <th className="py-2 pr-4">PSI</th>
-                <th className="py-2 pr-4">Ref Mean ± Std</th>
-                <th className="py-2">Cur Mean ± Std</th>
+              <tr className="uppercase">
+                <th className="py-2.5 px-3">Feature</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3">KS D-Stat</th>
+                <th className="py-2.5 px-3">p-value</th>
+                <th className="py-2.5 px-3">JS Dist</th>
+                <th className="py-2.5 px-3">Wasserstein</th>
+                <th className="py-2.5 px-3">PSI</th>
+                <th className="py-2.5 px-3">Ref Mean ± Std</th>
+                <th className="py-2.5 px-3">Cur Mean ± Std</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody>
               {data.features.map((f) => (
                 <tr
                   key={f.feature}
                   onClick={() => setSelectedFeature(f.feature)}
-                  className={`cursor-pointer hover:bg-slate-800/40 ${
-                    f.feature === activeFeature?.feature ? "bg-slate-800/30" : ""
+                  className={`cursor-pointer ${
+                    f.feature === activeFeature?.feature ? "bg-white/10" : ""
                   }`}
                 >
-                  <td className="py-2.5 pr-4 font-semibold text-slate-100">
+                  <td className="py-2.5 px-3 font-semibold text-white">
                     {f.feature}
                     {f.quality_flag && (
-                      <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                      <span className="ml-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] text-amber-200">
                         const
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-4">
+                  <td className="py-2.5 px-3">
                     {f.drift_detected ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[11px] text-rose-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/20 border border-rose-300/35 px-2.5 py-0.5 text-[11px] text-rose-100">
                         <AlertCircle className="w-3 h-3" /> {f.severity}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2.5 py-0.5 text-[11px] text-emerald-100">
                         <CheckCircle2 className="w-3 h-3" /> stable
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-cyan-300">
+                  <td className="py-2.5 px-3 font-mono text-[#38BDF8] font-semibold">
                     {f.ks_statistic.toFixed(4)}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-slate-300">
+                  <td className="py-2.5 px-3 font-mono text-slate-100">
                     {f.p_value}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-slate-300">
+                  <td className="py-2.5 px-3 font-mono text-slate-100">
                     {f.js_distance.toFixed(4)}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-slate-300">
+                  <td className="py-2.5 px-3 font-mono text-slate-100">
                     {f.wasserstein_norm.toFixed(3)}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-slate-300">
+                  <td className="py-2.5 px-3 font-mono text-slate-100">
                     {f.psi.toFixed(3)}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-slate-400">
+                  <td className="py-2.5 px-3 font-mono text-slate-200/85">
                     {f.ref_stats.mean.toFixed(3)} ± {f.ref_stats.std.toFixed(3)}
                   </td>
-                  <td className="py-2.5 font-mono text-slate-400">
+                  <td className="py-2.5 px-3 font-mono text-slate-200/85">
                     {f.cur_stats.mean.toFixed(3)} ± {f.cur_stats.std.toFixed(3)}
                   </td>
                 </tr>
