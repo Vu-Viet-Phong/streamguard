@@ -20,7 +20,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run Engine, API & WebSocket tests
-        run: pytest backend/tests -v
+        run: python -m pytest backend/tests -v
 
   frontend-build:
     runs-on: ubuntu-latest
