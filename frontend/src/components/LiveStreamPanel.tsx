@@ -680,7 +680,7 @@ export function LiveStreamPanel({
             Feature Covariate Drift Timeline (KS Statistic vs. Reference)
           </h3>
           <p className="text-xs text-slate-400 mb-2">
-            Tracks individual feature distribution distance $D$ across chunks
+            Tracks individual feature distribution distance (KS D) across chunks
           </p>
           {chunks.length === 0 ? (
             <div className="h-[260px] flex items-center justify-center text-xs text-slate-500">
