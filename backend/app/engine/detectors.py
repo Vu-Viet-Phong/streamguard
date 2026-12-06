@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy.spatial.distance import jensenshannon
-from scipy.stats import gaussian_kde, ks_2samp, wasserstein_distance
+from scipy.stats import chi2_contingency, gaussian_kde, ks_2samp, pearsonr, spearmanr, wasserstein_distance
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
@@ -207,14 +207,65 @@ def compute_univariate_drift(
     return payload
 
 
+def compute_categorical_drift(
+    ref_series: pd.Series | np.ndarray,
+    cur_series: pd.Series | np.ndarray,
+    feature_name: str,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """Run Chi-Square contingency test and Total Variation Distance (TVD) on categorical features."""
+    ref_s = pd.Series(ref_series).dropna().astype(str)
+    cur_s = pd.Series(cur_series).dropna().astype(str)
+    categories = sorted(set(ref_s.unique()).union(set(cur_s.unique())))
+
+    ref_counts = ref_s.value_counts()
+    cur_counts = cur_s.value_counts()
+    ref_vec = np.array([int(ref_counts.get(cat, 0)) for cat in categories], dtype=float)
+    cur_vec = np.array([int(cur_counts.get(cat, 0)) for cat in categories], dtype=float)
+
+    ref_pct = ref_vec / max(1.0, ref_vec.sum())
+    cur_pct = cur_vec / max(1.0, cur_vec.sum())
+    tvd = float(0.5 * np.sum(np.abs(ref_pct - cur_pct)))
+
+    if len(categories) < 2 or np.all(ref_vec == 0) or np.all(cur_vec == 0):
+        chi2_stat, p_val = 0.0, 1.0
+    else:
+        table = np.vstack([ref_vec, cur_vec])
+        # Remove columns that are zero in both to satisfy chi2_contingency
+        nonzero = np.sum(table, axis=0) > 0
+        table = table[:, nonzero]
+        if table.shape[1] < 2:
+            chi2_stat, p_val = 0.0, 1.0
+        else:
+            chi2_stat, p_val, _, _ = chi2_contingency(table)
+
+    return {
+        "feature": feature_name,
+        "drift_detected": bool(p_val < alpha),
+        "chi2_statistic": round(float(chi2_stat), 4),
+        "p_value": float(f"{p_val:.3e}") if p_val > 0 else 0.0,
+        "tvd": round(tvd, 5),
+        "alpha": alpha,
+        "categories": [
+            {
+                "category": str(cat),
+                "ref_pct": round(float(rp), 4),
+                "cur_pct": round(float(cp), 4),
+            }
+            for cat, rp, cp in zip(categories, ref_pct, cur_pct)
+        ],
+    }
+
+
 def compute_batch_feature_drift(
     ref_df: pd.DataFrame,
     cur_df: pd.DataFrame,
     feature_cols: list[str],
     alpha: float = 0.05,
     include_curves: bool = True,
+    categorical_cols: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Compare all numeric features between two windows and return ranked drift summary."""
+    """Compare numeric (and optional categorical) features between two windows."""
     results = [
         compute_univariate_drift(
             ref_df[col],
@@ -227,6 +278,13 @@ def compute_batch_feature_drift(
     ]
     results.sort(key=lambda r: r["ks_statistic"], reverse=True)
     drifted_count = sum(1 for r in results if r["drift_detected"])
+
+    cat_results = [
+        compute_categorical_drift(ref_df[col], cur_df[col], feature_name=col, alpha=alpha)
+        for col in (categorical_cols or [])
+        if col in ref_df.columns and col in cur_df.columns
+    ]
+
     return {
         "alpha": alpha,
         "total_features": len(feature_cols),
@@ -234,7 +292,52 @@ def compute_batch_feature_drift(
         "mean_ks": round(float(np.mean([r["ks_statistic"] for r in results])), 5) if results else 0.0,
         "mean_js": round(float(np.mean([r["js_distance"] for r in results])), 5) if results else 0.0,
         "features": results,
+        "categorical_features": cat_results,
     }
+
+
+def compute_root_cause_attribution(
+    chunks: list[dict[str, Any]],
+    feature_cols: list[str],
+    task_type: str = "classification",
+) -> list[dict[str, Any]]:
+    """Rank features by how strongly their KS drift correlates with static model degradation."""
+    if len(chunks) < 3:
+        return []
+
+    if task_type == "regression":
+        error_series = np.array([c["static"].get("rmse", 0.0) for c in chunks], dtype=float)
+    else:
+        error_series = np.array([1.0 - c["static"].get("accuracy", 0.0) for c in chunks], dtype=float)
+
+    attributions = []
+    for feat in feature_cols:
+        ks_series = np.array([c["drift"]["feature_ks"].get(feat, 0.0) for c in chunks], dtype=float)
+        if np.std(ks_series) < 1e-9 or np.std(error_series) < 1e-9:
+            pearson_r, spearman_r = 0.0, 0.0
+        else:
+            pr, _ = pearsonr(ks_series, error_series)
+            sr, _ = spearmanr(ks_series, error_series)
+            pearson_r = 0.0 if np.isnan(pr) else float(pr)
+            spearman_r = 0.0 if np.isnan(sr) else float(sr)
+
+        mean_ks = float(np.mean(ks_series))
+        max_ks = float(np.max(ks_series))
+        # Combined attribution score prioritizes positive correlation with error * drift magnitude
+        impact_score = max(0.0, pearson_r) * (0.5 + max_ks)
+        attributions.append(
+            {
+                "feature": feat,
+                "pearson_r": round(pearson_r, 4),
+                "spearman_r": round(spearman_r, 4),
+                "mean_ks": round(mean_ks, 4),
+                "max_ks": round(max_ks, 4),
+                "impact_score": round(impact_score, 4),
+            }
+        )
+
+    attributions.sort(key=lambda x: x["impact_score"], reverse=True)
+    return attributions
 
 
 class MultivariatePCADrift:

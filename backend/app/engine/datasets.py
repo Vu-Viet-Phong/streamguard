@@ -38,6 +38,8 @@ class DatasetInfo:
     target_col: str
     positive_label: str
     feature_cols: list[str]
+    categorical_cols: list[str] = field(default_factory=list)
+    task_type: str = "classification"
     order_col: str | None = None
     default_chunk_size: int = 500
     default_ref_chunks: int = 6
@@ -68,6 +70,8 @@ BUILTIN_DATASETS: dict[str, DatasetInfo] = {
             "vicdemand",
             "transfer",
         ],
+        categorical_cols=["day"],
+        task_type="classification",
         order_col="date",
         default_chunk_size=600,
         default_ref_chunks=8,
@@ -104,6 +108,8 @@ BUILTIN_DATASETS: dict[str, DatasetInfo] = {
             "hyears",
             "loan",
         ],
+        categorical_cols=["elevel"],
+        task_type="classification",
         order_col="step",
         default_chunk_size=500,
         default_ref_chunks=6,
@@ -152,6 +158,42 @@ BUILTIN_DATASETS: dict[str, DatasetInfo] = {
                 "row_idx": 12000,
                 "type": "covariate_shift",
                 "label": "Thermal Drift (+25% Temp Scale)",
+            },
+        ],
+    ),
+    "elec2_regression": DatasetInfo(
+        id="elec2_regression",
+        name="Electricity Price Forecast (Regression)",
+        domain="Energy Forecasting",
+        description=(
+            "Continuous regression benchmark forecasting NSW electricity spot price (nswprice) "
+            "from demand, transfer, period, and day-of-week categorical shifts."
+        ),
+        file_path=str(DATA_DIR / "electricity-normalized.csv"),
+        target_col="nswprice",
+        positive_label="continuous",
+        feature_cols=[
+            "period",
+            "nswdemand",
+            "vicprice",
+            "vicdemand",
+            "transfer",
+        ],
+        categorical_cols=["day"],
+        task_type="regression",
+        order_col="date",
+        default_chunk_size=600,
+        default_ref_chunks=8,
+        drift_annotations=[
+            {
+                "row_idx": 11472,
+                "type": "data_quality_transition",
+                "label": "Phase 2 Start (Victoria sensors online)",
+            },
+            {
+                "row_idx": 29040,
+                "type": "covariate_shift",
+                "label": "Phase 3 Start (Late 1998 price regime)",
             },
         ],
     ),
@@ -268,10 +310,13 @@ def load_dataset(dataset_id: str) -> tuple[pd.DataFrame, DatasetInfo]:
     if info.order_col and info.order_col in df.columns:
         df = df.sort_values(info.order_col, kind="mergesort").reset_index(drop=True)
 
-    # Convert target to binary 0/1
-    raw_target = df[info.target_col].astype(str).str.strip()
-    pos = str(info.positive_label).strip()
-    df["_target"] = (raw_target == pos).astype(int)
+    # Convert target by task type
+    if info.task_type == "regression":
+        df["_target"] = pd.to_numeric(df[info.target_col], errors="coerce").fillna(0.0).astype(float)
+    else:
+        raw_target = df[info.target_col].astype(str).str.strip()
+        pos = str(info.positive_label).strip()
+        df["_target"] = (raw_target == pos).astype(int)
 
     # Keep numeric features cleanly coerced and imputed if tiny missingness exists
     for col in info.feature_cols:
@@ -285,7 +330,7 @@ def load_dataset(dataset_id: str) -> tuple[pd.DataFrame, DatasetInfo]:
 
 def get_phase_specs(dataset_id: str, row_count: int | None = None) -> list[PhaseSpec]:
     """Return canonical phase intervals for inspecting drift across periods."""
-    if dataset_id == "elec2":
+    if dataset_id in ("elec2", "elec2_regression"):
         return [
             PhaseSpec(
                 id="phase_1",
@@ -401,10 +446,12 @@ def compute_eda_summary(dataset_id: str) -> dict[str, Any]:
     return {
         "dataset": {**info.to_dict(), "row_count": int(len(df))},
         "class_balance": {
+            "task_type": info.task_type,
             "positive_label": info.positive_label,
-            "positive_count": int(df["_target"].sum()),
-            "negative_count": int((1 - df["_target"]).sum()),
+            "positive_count": int(df["_target"].sum()) if info.task_type == "classification" else int(len(df)),
+            "negative_count": int((1 - df["_target"]).sum()) if info.task_type == "classification" else 0,
             "positive_rate": round(float(df["_target"].mean()), 4),
+            "target_std": round(float(df["_target"].std()), 4),
         },
         "feature_stats": feature_stats,
         "phases": phase_summaries,
