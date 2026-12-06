@@ -1,9 +1,15 @@
 import type {
+  AlertConfigItem,
+  AlertDeliveryItem,
   DatasetMeta,
   EdaSummary,
+  EmbeddingDriftResult,
+  EmbeddingPreset,
   ExperimentRunFull,
   ExperimentRunSummary,
   FeatureDriftResponse,
+  IngestStatus,
+  ModelVersionItem,
 } from "./types";
 
 export const API_BASE =
@@ -52,6 +58,7 @@ export async function runBatchRace(body: {
   ref_chunks?: number;
   alpha?: number;
   ks_trigger_threshold?: number;
+  safe_champion_challenger?: boolean;
 }): Promise<ExperimentRunFull> {
   return request<ExperimentRunFull>("/api/analysis/race", {
     method: "POST",
@@ -73,6 +80,91 @@ export async function deleteRunById(runId: number): Promise<void> {
   await request<{ deleted: boolean }>(`/api/runs/${runId}`, {
     method: "DELETE",
   });
+}
+
+export async function fetchEmbeddingPresets(): Promise<EmbeddingPreset[]> {
+  const data = await request<{ presets: EmbeddingPreset[] }>("/api/embeddings/presets");
+  return data.presets;
+}
+
+export async function analyzeEmbeddingDrift(body: {
+  reference_texts: string[];
+  current_texts: string[];
+  alpha: number;
+}): Promise<EmbeddingDriftResult> {
+  return request<EmbeddingDriftResult>("/api/embeddings/drift", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function fetchModelVersions(datasetId?: string): Promise<ModelVersionItem[]> {
+  const qs = datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : "";
+  const data = await request<{ versions: ModelVersionItem[] }>(`/api/models${qs}`);
+  return data.versions;
+}
+
+export async function rollbackModelVersion(versionId: number): Promise<ModelVersionItem> {
+  const data = await request<{ version: ModelVersionItem }>(
+    `/api/models/${versionId}/rollback`,
+    { method: "POST" }
+  );
+  return data.version;
+}
+
+export async function fetchAlerts(): Promise<{
+  configs: AlertConfigItem[];
+  logs: AlertDeliveryItem[];
+}> {
+  return request("/api/alerts/configs");
+}
+
+export async function createAlert(body: {
+  name: string;
+  channel: string;
+  webhook_url: string;
+}): Promise<{ config: AlertConfigItem }> {
+  return request("/api/alerts/configs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteAlert(configId: number): Promise<void> {
+  await request(`/api/alerts/configs/${configId}`, { method: "DELETE" });
+}
+
+export async function sendTestAlert(datasetId: string): Promise<void> {
+  await request("/api/alerts/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dataset_id: datasetId }),
+  });
+}
+
+export async function fetchIngestStatus(datasetId: string): Promise<IngestStatus> {
+  return request(`/api/ingest/${datasetId}/status`);
+}
+
+export async function sendIngestBatch(
+  datasetId: string,
+  records: Array<Record<string, number>>
+): Promise<{
+  ingested: number;
+  batch_alert: { batch_idx: number; reason: string; mean_ks: number } | null;
+  status: IngestStatus;
+}> {
+  return request(`/api/ingest/${datasetId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ records }),
+  });
+}
+
+export async function resetIngest(datasetId: string): Promise<IngestStatus> {
+  return request(`/api/ingest/${datasetId}/reset`, { method: "POST" });
 }
 
 export async function inspectCsvFile(file: File): Promise<{

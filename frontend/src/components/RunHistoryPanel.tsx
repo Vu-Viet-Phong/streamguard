@@ -33,8 +33,8 @@ export function RunHistoryPanel({
             Persisted Experiment Runs &amp; Audit Reports
           </h2>
           <p className="text-xs text-slate-200/80">
-            Every completed live stream or batch race is saved to SQLite for
-            reproducibility and audit export.
+            Every completed live stream or batch race is saved to SQLite with
+            Root-Cause attribution and Champion–Challenger history.
           </p>
         </div>
         <button
@@ -57,17 +57,27 @@ export function RunHistoryPanel({
               <tr className="uppercase">
                 <th className="py-2.5 px-3">Run</th>
                 <th className="py-2.5 px-3">Dataset</th>
-                <th className="py-2.5 px-3">Static Acc</th>
-                <th className="py-2.5 px-3">Adaptive Acc</th>
+                <th className="py-2.5 px-3">Static</th>
+                <th className="py-2.5 px-3">Adaptive Champion</th>
                 <th className="py-2.5 px-3">Online HAT</th>
-                <th className="py-2.5 px-3">Alerts / Retrains</th>
-                <th className="py-2.5 px-3">Timestamp (UTC)</th>
+                <th className="py-2.5 px-3">Alerts / Promoted</th>
+                <th className="py-2.5 px-3">Timestamp</th>
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {runs.map((r) => {
-                const gain = r.summary.accuracy_gain_adaptive * 100;
+                const isReg = r.summary.task_type === "regression";
+                const sVal = isReg
+                  ? `${r.summary.static_accuracy.toFixed(4)} RMSE`
+                  : `${(r.summary.static_accuracy * 100).toFixed(2)}%`;
+                const aVal = isReg
+                  ? `${r.summary.adaptive_accuracy.toFixed(4)} RMSE`
+                  : `${(r.summary.adaptive_accuracy * 100).toFixed(2)}%`;
+                const oVal = isReg
+                  ? `${r.summary.online_accuracy.toFixed(4)} RMSE`
+                  : `${(r.summary.online_accuracy * 100).toFixed(2)}%`;
+
                 return (
                   <tr key={r.id}>
                     <td className="py-3 px-3 font-mono font-semibold text-white">
@@ -77,20 +87,17 @@ export function RunHistoryPanel({
                       {r.dataset_name}
                     </td>
                     <td className="py-3 px-3 font-mono text-[#FB7185]">
-                      {(r.summary.static_accuracy * 100).toFixed(2)}%
+                      {sVal}
                     </td>
                     <td className="py-3 px-3 font-mono text-[#34D399] font-semibold">
-                      {(r.summary.adaptive_accuracy * 100).toFixed(2)}%{" "}
-                      <span className="text-[11px] text-emerald-200">
-                        ({gain >= 0 ? "+" : ""}
-                        {gain.toFixed(2)}%)
-                      </span>
+                      {aVal}
                     </td>
                     <td className="py-3 px-3 font-mono text-[#38BDF8]">
-                      {(r.summary.online_accuracy * 100).toFixed(2)}%
+                      {oVal}
                     </td>
                     <td className="py-3 px-3 font-mono text-[#FBBF24]">
-                      {r.summary.drift_alerts} / {r.summary.retrains}
+                      {r.summary.drift_alerts} /{" "}
+                      {r.summary.challengers_promoted ?? r.summary.retrains}
                     </td>
                     <td className="py-3 px-3 text-slate-200/80">
                       {new Date(r.created_at).toLocaleString()}

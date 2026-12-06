@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   FastForward,
   FileDown,
+  GitCompare,
   Pause,
   Play,
   RefreshCw,
@@ -17,9 +18,11 @@ import {
 import { EChartBox } from "./EChartBox";
 import { API_BASE, WS_BASE, runBatchRace } from "@/lib/api";
 import type {
+  ChallengerEvent,
   DatasetMeta,
   DriftEvent,
   ExperimentRunFull,
+  RootCauseItem,
   StreamChunk,
 } from "@/lib/types";
 
@@ -39,6 +42,24 @@ const FEATURE_COLORS = [
   "#93C5FD",
 ];
 
+function pearsonCorr(x: number[], y: number[]): number {
+  if (x.length < 3 || x.length !== y.length) return 0;
+  const mx = x.reduce((a, b) => a + b, 0) / x.length;
+  const my = y.reduce((a, b) => a + b, 0) / y.length;
+  let num = 0;
+  let dx = 0;
+  let dy = 0;
+  for (let i = 0; i < x.length; i++) {
+    const a = x[i] - mx;
+    const b = y[i] - my;
+    num += a * b;
+    dx += a * a;
+    dy += b * b;
+  }
+  const denom = Math.sqrt(dx * dy);
+  return denom < 1e-12 ? 0 : num / denom;
+}
+
 export function LiveStreamPanel({
   dataset,
   loadedRun,
@@ -52,10 +73,12 @@ export function LiveStreamPanel({
   const [speedMs, setSpeedMs] = useState<number>(130);
   const [chunkSize, setChunkSize] = useState<number>(dataset.default_chunk_size);
   const [ksTrigger, setKsTrigger] = useState<number>(0.18);
+  const [safeMode, setSafeMode] = useState<boolean>(true);
   const [savedRunId, setSavedRunId] = useState<number | null>(null);
   const [batchLoading, setBatchLoading] = useState<boolean>(false);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const isReg = dataset.task_type === "regression";
 
   useEffect(() => {
     wsRef.current?.close();
@@ -101,6 +124,7 @@ export function LiveStreamPanel({
           chunk_size: chunkSize,
           ref_chunks: dataset.default_ref_chunks,
           ks_trigger_threshold: ksTrigger,
+          safe_champion_challenger: safeMode,
           speed_ms: speedMs,
         })
       );
@@ -166,6 +190,7 @@ export function LiveStreamPanel({
         chunk_size: chunkSize,
         ref_chunks: dataset.default_ref_chunks,
         ks_trigger_threshold: ksTrigger,
+        safe_champion_challenger: safeMode,
       });
       setChunks(run.chunks);
       setSavedRunId(run.id);
@@ -180,13 +205,34 @@ export function LiveStreamPanel({
   };
 
   const latest = chunks.length > 0 ? chunks[chunks.length - 1] : null;
-  const staticAcc = latest ? latest.static.cumulative_accuracy * 100 : null;
-  const adaptiveAcc = latest ? latest.adaptive.cumulative_accuracy * 100 : null;
-  const onlineAcc = latest ? latest.online.cumulative_accuracy * 100 : null;
-  const adaptiveGain =
-    staticAcc !== null && adaptiveAcc !== null ? adaptiveAcc - staticAcc : null;
-  const onlineGain =
-    staticAcc !== null && onlineAcc !== null ? onlineAcc - staticAcc : null;
+  const staticMetric = latest
+    ? isReg
+      ? latest.static.cumulative_rmse ?? 0
+      : (latest.static.cumulative_accuracy ?? 0) * 100
+    : null;
+  const adaptiveMetric = latest
+    ? isReg
+      ? latest.adaptive.cumulative_rmse ?? 0
+      : (latest.adaptive.cumulative_accuracy ?? 0) * 100
+    : null;
+  const onlineMetric = latest
+    ? isReg
+      ? latest.online.cumulative_rmse ?? 0
+      : (latest.online.cumulative_accuracy ?? 0) * 100
+    : null;
+
+  const adaptiveDelta =
+    staticMetric !== null && adaptiveMetric !== null
+      ? isReg
+        ? staticMetric - adaptiveMetric // positive = RMSE reduced
+        : adaptiveMetric - staticMetric
+      : null;
+  const onlineDelta =
+    staticMetric !== null && onlineMetric !== null
+      ? isReg
+        ? staticMetric - onlineMetric
+        : onlineMetric - staticMetric
+      : null;
 
   const driftEvents: DriftEvent[] = useMemo(
     () =>
@@ -199,12 +245,46 @@ export function LiveStreamPanel({
           reason: c.drift.alert_reason || "",
           retrained: c.drift.retrained,
           mean_ks: c.drift.mean_ks,
-          static_acc: c.static.accuracy,
-          adaptive_acc: c.adaptive.accuracy,
+          static_acc: c.static.accuracy ?? c.static.rmse ?? 0,
+          adaptive_acc: c.adaptive.accuracy ?? c.adaptive.rmse ?? 0,
         }))
         .reverse(),
     [chunks]
   );
+
+  const challengerEvents: ChallengerEvent[] = useMemo(
+    () =>
+      chunks
+        .map((c) => c.drift.challenger_event)
+        .filter((ce): ce is ChallengerEvent => Boolean(ce))
+        .reverse(),
+    [chunks]
+  );
+
+  // Live Root-Cause Attribution (KS-to-Error correlation)
+  const rootCause: RootCauseItem[] = useMemo(() => {
+    if (chunks.length < 3) return [];
+    const errs = chunks.map((c) =>
+      isReg ? c.static.rmse ?? 0 : 1 - (c.static.accuracy ?? 0)
+    );
+    return dataset.feature_cols
+      .map((feat) => {
+        const ksArr = chunks.map((c) => c.drift.feature_ks[feat] ?? 0);
+        const pr = pearsonCorr(ksArr, errs);
+        const maxKs = Math.max(...ksArr);
+        const meanKs = ksArr.reduce((a, b) => a + b, 0) / ksArr.length;
+        const impact = Math.max(0, pr) * (0.5 + maxKs);
+        return {
+          feature: feat,
+          pearson_r: Number(pr.toFixed(4)),
+          spearman_r: Number(pr.toFixed(4)),
+          mean_ks: Number(meanKs.toFixed(4)),
+          max_ks: Number(maxKs.toFixed(4)),
+          impact_score: Number(impact.toFixed(4)),
+        };
+      })
+      .sort((a, b) => b.impact_score - a.impact_score);
+  }, [chunks, dataset.feature_cols, isReg]);
 
   const raceOption: echarts.EChartsOption = useMemo(() => {
     const labels = chunks.map((c) => `#${c.chunk_idx}`);
@@ -214,6 +294,74 @@ export function LiveStreamPanel({
         xAxis: `#${c.chunk_idx}`,
         name: c.drift.alert_reason || "Retrain",
       }));
+
+    const series: echarts.SeriesOption[] = [
+      {
+        name: "Static RF (Baseline)",
+        type: "line",
+        smooth: 0.2,
+        showSymbol: false,
+        lineStyle: { width: 2.3, color: "#FB7185" },
+        itemStyle: { color: "#FB7185" },
+        data: chunks.map((c) =>
+          isReg ? c.static.rmse ?? 0 : c.static.accuracy ?? 0
+        ),
+      },
+      {
+        name: "Adaptive Champion RF",
+        type: "line",
+        smooth: 0.2,
+        showSymbol: false,
+        lineStyle: { width: 3.0, color: "#34D399" },
+        itemStyle: { color: "#34D399" },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: "rgba(52, 211, 153, 0.26)" },
+            { offset: 1, color: "rgba(52, 211, 153, 0.0)" },
+          ]),
+        },
+        data: chunks.map((c) =>
+          isReg ? c.adaptive.rmse ?? 0 : c.adaptive.accuracy ?? 0
+        ),
+        markLine:
+          retrainLines.length > 0
+            ? {
+                symbol: ["none", "none"],
+                label: {
+                  show: true,
+                  formatter: "Promote",
+                  color: "#FBBF24",
+                  fontSize: 10,
+                },
+                lineStyle: { color: "#FBBF24", type: "dashed", width: 1.4 },
+                data: retrainLines,
+              }
+            : undefined,
+      },
+      {
+        name: "Online Learner (HAT)",
+        type: "line",
+        smooth: 0.2,
+        showSymbol: false,
+        lineStyle: { width: 2.4, color: "#38BDF8" },
+        itemStyle: { color: "#38BDF8" },
+        data: chunks.map((c) =>
+          isReg ? c.online.rmse ?? 0 : c.online.accuracy ?? 0
+        ),
+      },
+    ];
+
+    if (!isReg) {
+      series.push({
+        name: "Delayed-Label Est. (CBPE)",
+        type: "line",
+        smooth: 0.2,
+        showSymbol: false,
+        lineStyle: { width: 1.7, type: "dashed", color: "#CBD5E1" },
+        itemStyle: { color: "#CBD5E1" },
+        data: chunks.map((c) => c.static.estimated_accuracy ?? 0),
+      });
+    }
 
     return {
       backgroundColor: "transparent",
@@ -236,74 +384,18 @@ export function LiveStreamPanel({
       },
       yAxis: {
         type: "value",
-        min: 0.25,
-        max: 1.0,
+        min: isReg ? 0 : 0.25,
+        max: isReg ? undefined : 1.0,
         axisLabel: {
           color: "#E2E8F0",
-          formatter: (v: number) => `${Math.round(v * 100)}%`,
+          formatter: (v: number) =>
+            isReg ? v.toFixed(3) : `${Math.round(v * 100)}%`,
         },
         splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
-      series: [
-        {
-          name: "Static RF (Baseline)",
-          type: "line",
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 2.3, color: "#FB7185" },
-          itemStyle: { color: "#FB7185" },
-          data: chunks.map((c) => c.static.accuracy),
-        },
-        {
-          name: "Adaptive RF (Drift-Triggered)",
-          type: "line",
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 3.0, color: "#34D399" },
-          itemStyle: { color: "#34D399" },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(52, 211, 153, 0.26)" },
-              { offset: 1, color: "rgba(52, 211, 153, 0.0)" },
-            ]),
-          },
-          data: chunks.map((c) => c.adaptive.accuracy),
-          markLine:
-            retrainLines.length > 0
-              ? {
-                  symbol: ["none", "none"],
-                  label: {
-                    show: true,
-                    formatter: "Retrain",
-                    color: "#FBBF24",
-                    fontSize: 10,
-                  },
-                  lineStyle: { color: "#FBBF24", type: "dashed", width: 1.4 },
-                  data: retrainLines,
-                }
-              : undefined,
-        },
-        {
-          name: "Online Learner (HAT)",
-          type: "line",
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 2.4, color: "#38BDF8" },
-          itemStyle: { color: "#38BDF8" },
-          data: chunks.map((c) => c.online.accuracy),
-        },
-        {
-          name: "Delayed-Label Est. (Static Conf.)",
-          type: "line",
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 1.7, type: "dashed", color: "#CBD5E1" },
-          itemStyle: { color: "#CBD5E1" },
-          data: chunks.map((c) => c.static.estimated_accuracy),
-        },
-      ],
+      series,
     };
-  }, [chunks]);
+  }, [chunks, isReg]);
 
   const ksTimelineOption: echarts.EChartsOption = useMemo(() => {
     const labels = chunks.map((c) => `#${c.chunk_idx}`);
@@ -414,6 +506,85 @@ export function LiveStreamPanel({
     };
   }, [chunks]);
 
+  const rootCauseOption: echarts.EChartsOption = useMemo(() => {
+    const sorted = [...rootCause].reverse();
+    return {
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
+      },
+      grid: { left: 16, right: 24, top: 12, bottom: 12, containLabel: true },
+      xAxis: {
+        type: "value",
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        splitLine: { lineStyle: { color: "rgba(255,255,255,0.10)" } },
+      },
+      yAxis: {
+        type: "category",
+        data: sorted.map((r) => r.feature),
+        axisLabel: { color: "#F8FAFC", fontSize: 11 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
+      },
+      series: [
+        {
+          name: "Error-Drift Impact Score",
+          type: "bar",
+          barWidth: 14,
+          itemStyle: {
+            color: "#FB7185",
+            borderRadius: [0, 8, 8, 0],
+          },
+          data: sorted.map((r) => r.impact_score),
+        },
+      ],
+    };
+  }, [rootCause]);
+
+  const importanceOption: echarts.EChartsOption = useMemo(() => {
+    const refImp = latest?.importances?.reference || {};
+    const actImp = latest?.importances?.active || {};
+    const feats = dataset.feature_cols;
+    return {
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "rgba(15, 23, 42, 0.92)",
+        borderColor: "rgba(255, 255, 255, 0.25)",
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
+      },
+      legend: { top: 0, textStyle: { color: "#F8FAFC", fontSize: 11 } },
+      grid: { left: 16, right: 16, top: 32, bottom: 12, containLabel: true },
+      xAxis: {
+        type: "category",
+        data: feats,
+        axisLabel: { color: "#E2E8F0", fontSize: 10, rotate: 20 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.22)" } },
+      },
+      yAxis: {
+        type: "value",
+        axisLabel: { color: "#E2E8F0", fontSize: 10 },
+        splitLine: { lineStyle: { color: "rgba(255,255,255,0.10)" } },
+      },
+      series: [
+        {
+          name: "Reference (v1)",
+          type: "bar",
+          itemStyle: { color: "#38BDF8", borderRadius: [6, 6, 0, 0] },
+          data: feats.map((f) => refImp[f] ?? 0),
+        },
+        {
+          name: `Active (${latest?.totals.active_version || "v1"})`,
+          type: "bar",
+          itemStyle: { color: "#34D399", borderRadius: [6, 6, 0, 0] },
+          data: feats.map((f) => actImp[f] ?? 0),
+        },
+      ],
+    };
+  }, [dataset.feature_cols, latest]);
+
   return (
     <div className="space-y-5">
       {/* Control Bar */}
@@ -457,7 +628,7 @@ export function LiveStreamPanel({
             disabled={batchLoading}
             className="btn-pill-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer"
           >
-            <Zap className="w-4 h-4 text-sky-300" />
+            <Zap className="w-4 h-4 text-[#38BDF8]" />
             {batchLoading ? "Running..." : "Instant Full Race"}
           </button>
 
@@ -468,16 +639,28 @@ export function LiveStreamPanel({
               rel="noreferrer"
               className="btn-pill-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
             >
-              <FileDown className="w-4 h-4 text-emerald-300" />
+              <FileDown className="w-4 h-4 text-[#34D399]" />
               Audit Report #{savedRunId}
             </a>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-100">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-100">
+          <button
+            onClick={() => setSafeMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer transition ${
+              safeMode
+                ? "bg-emerald-400/20 border border-emerald-300/45 text-emerald-100"
+                : "bg-slate-950/35 border border-white/20 text-slate-300"
+            }`}
+            title="Validate Challengers in shadow mode before promoting"
+          >
+            <GitCompare className="w-3.5 h-3.5" />
+            Safe Challenger: {safeMode ? "ON" : "OFF"}
+          </button>
+
+          <div className="flex items-center gap-1">
             <FastForward className="w-3.5 h-3.5 text-slate-200" />
-            <span>Speed:</span>
             {[
               { label: "1x", ms: 260 },
               { label: "3x", ms: 110 },
@@ -486,10 +669,10 @@ export function LiveStreamPanel({
               <button
                 key={sp.label}
                 onClick={() => changeSpeed(sp.ms)}
-                className={`px-3 py-1 rounded-full cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
                   speedMs === sp.ms
                     ? "bg-white/95 text-slate-900 font-semibold"
-                    : "bg-slate-950/35 text-slate-100 border border-white/20 hover:bg-slate-950/55"
+                    : "bg-slate-950/35 text-slate-100 border border-white/20"
                 }`}
               >
                 {sp.label}
@@ -506,12 +689,12 @@ export function LiveStreamPanel({
               step={100}
               value={chunkSize}
               onChange={(e) => setChunkSize(Number(e.target.value) || 400)}
-              className="glass-input w-20 px-3 py-1 text-center"
+              className="glass-input w-20 px-2.5 py-1 text-center"
             />
           </label>
 
           <label className="flex items-center gap-1.5">
-            <span>KS Trigger:</span>
+            <span>KS:</span>
             <input
               type="number"
               min={0.05}
@@ -519,7 +702,7 @@ export function LiveStreamPanel({
               step={0.02}
               value={ksTrigger}
               onChange={(e) => setKsTrigger(Number(e.target.value) || 0.18)}
-              className="glass-input w-16 px-2.5 py-1 text-center"
+              className="glass-input w-16 px-2 py-1 text-center"
             />
           </label>
         </div>
@@ -535,14 +718,18 @@ export function LiveStreamPanel({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
-            <span>Static Baseline RF</span>
+            <span>Static Baseline ({isReg ? "RMSE" : "Acc"})</span>
             <Activity className="w-4 h-4 text-[#FB7185]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-white">
-              {staticAcc !== null ? `${staticAcc.toFixed(2)}%` : "—"}
+              {staticMetric !== null
+                ? isReg
+                  ? staticMetric.toFixed(4)
+                  : `${staticMetric.toFixed(2)}%`
+                : "—"}
             </span>
-            {latest && (
+            {!isReg && latest?.static.estimated_accuracy !== undefined && (
               <span className="text-xs text-slate-200/80">
                 CBPE Est: {(latest.static.estimated_accuracy * 100).toFixed(1)}%
               </span>
@@ -555,50 +742,60 @@ export function LiveStreamPanel({
 
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
-            <span>Adaptive Retrain RF</span>
+            <span>Adaptive Champion ({latest?.totals.active_version || "v1"})</span>
             <ShieldCheck className="w-4 h-4 text-[#34D399]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#34D399]">
-              {adaptiveAcc !== null ? `${adaptiveAcc.toFixed(2)}%` : "—"}
+              {adaptiveMetric !== null
+                ? isReg
+                  ? adaptiveMetric.toFixed(4)
+                  : `${adaptiveMetric.toFixed(2)}%`
+                : "—"}
             </span>
-            {adaptiveGain !== null && (
+            {adaptiveDelta !== null && (
               <span
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                  adaptiveGain >= 0
+                  adaptiveDelta >= 0
                     ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/35"
                     : "bg-rose-400/20 text-rose-200 border border-rose-300/35"
                 }`}
               >
-                {adaptiveGain >= 0 ? "+" : ""}
-                {adaptiveGain.toFixed(2)}%
+                {isReg
+                  ? `${adaptiveDelta >= 0 ? "-" : "+"}${Math.abs(adaptiveDelta).toFixed(4)} RMSE`
+                  : `${adaptiveDelta >= 0 ? "+" : ""}${adaptiveDelta.toFixed(2)}%`}
               </span>
             )}
           </div>
           <p className="mt-1 text-xs text-slate-200/75">
-            Purges stale history &amp; retrains on drift
+            Shadow-validated Champion–Challenger updates
           </p>
         </div>
 
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
-            <span>Online Learner (HAT)</span>
+            <span>Online HAT ({isReg ? "RMSE" : "Acc"})</span>
             <RefreshCw className="w-4 h-4 text-[#38BDF8]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#38BDF8]">
-              {onlineAcc !== null ? `${onlineAcc.toFixed(2)}%` : "—"}
+              {onlineMetric !== null
+                ? isReg
+                  ? onlineMetric.toFixed(4)
+                  : `${onlineMetric.toFixed(2)}%`
+                : "—"}
             </span>
-            {onlineGain !== null && (
+            {onlineDelta !== null && (
               <span
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                  onlineGain >= 0
+                  onlineDelta >= 0
                     ? "bg-sky-400/20 text-sky-200 border border-sky-300/35"
                     : "bg-rose-400/20 text-rose-200 border border-rose-300/35"
                 }`}
               >
-                {onlineGain >= 0 ? "+" : ""}
-                {onlineGain.toFixed(2)}%
+                {isReg
+                  ? `${onlineDelta >= 0 ? "-" : "+"}${Math.abs(onlineDelta).toFixed(4)} RMSE`
+                  : `${onlineDelta >= 0 ? "+" : ""}${onlineDelta.toFixed(2)}%`}
               </span>
             )}
           </div>
@@ -609,13 +806,13 @@ export function LiveStreamPanel({
 
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-200/85 font-semibold">
-            <span>Drift Alerts &amp; Retrains</span>
+            <span>Alerts / Promoted / Rejected</span>
             <AlertTriangle className="w-4 h-4 text-[#FBBF24]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#FBBF24]">
               {latest
-                ? `${latest.totals.drift_alerts} / ${latest.totals.retrains}`
+                ? `${latest.totals.drift_alerts} / ${latest.totals.challengers_promoted ?? 0} / ${latest.totals.challengers_rejected ?? 0}`
                 : "—"}
             </span>
             <span className="text-xs text-slate-200/80">
@@ -626,7 +823,7 @@ export function LiveStreamPanel({
           </div>
           <p className="mt-1 text-xs text-slate-200/75">
             {latest
-              ? `${latest.totals.samples_processed.toLocaleString()} samples streamed`
+              ? `${latest.totals.samples_processed.toLocaleString()} samples (${dataset.task_type || "classification"})`
               : "Click Start Live Stream to begin"}
           </p>
         </div>
@@ -637,11 +834,11 @@ export function LiveStreamPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="text-base font-semibold text-white">
-              Live Model Race — Accuracy Over Streaming Chunks
+              Live Model Race — {isReg ? "RMSE (Lower is Better)" : "Accuracy"} Over Streaming Chunks
             </h2>
             <p className="text-xs text-slate-200/80">
-              Comparing Static Baseline vs. ADWIN/KS-Triggered Retraining vs.
-              Online Hoeffding Adaptive Tree ({dataset.name})
+              Static Baseline vs. Champion–Challenger Adaptive RF vs. Online
+              Hoeffding Adaptive Tree ({dataset.name})
             </p>
           </div>
           <span
@@ -672,7 +869,7 @@ export function LiveStreamPanel({
         </div>
       </div>
 
-      {/* Bottom Split */}
+      {/* Mid Split: Feature KS + PCA & Event Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="glass-panel p-5 lg:col-span-7">
           <h3 className="text-sm font-semibold text-white">
@@ -713,7 +910,7 @@ export function LiveStreamPanel({
 
           <div className="border-t border-white/15 pt-3 flex-1">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200 mb-2">
-              Drift Event Log ({driftEvents.length})
+              Drift &amp; Challenger Log ({driftEvents.length})
             </h4>
             <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
               {driftEvents.length === 0 ? (
@@ -721,9 +918,9 @@ export function LiveStreamPanel({
                   No drift events triggered yet.
                 </p>
               ) : (
-                driftEvents.map((ev) => (
+                driftEvents.map((ev, i) => (
                   <div
-                    key={`${ev.chunk_idx}-${ev.reason}`}
+                    key={`${ev.chunk_idx}-${i}`}
                     className="rounded-2xl border border-amber-300/35 bg-slate-950/35 px-3.5 py-2 text-xs"
                   >
                     <div className="flex items-center justify-between font-semibold text-[#FBBF24]">
@@ -732,7 +929,7 @@ export function LiveStreamPanel({
                         {ev.end_row.toLocaleString()})
                       </span>
                       <span>
-                        {ev.retrained ? "Retrained" : "Alert Only"}
+                        {ev.retrained ? "Promoted" : "Shadow / Alert"}
                       </span>
                     </div>
                     <div className="text-slate-100 mt-0.5">{ev.reason}</div>
@@ -743,6 +940,70 @@ export function LiveStreamPanel({
           </div>
         </div>
       </div>
+
+      {/* Bottom Split: Root-Cause Attribution + Feature Importance Shift + Challenger Decisions */}
+      {chunks.length >= 3 && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="glass-panel p-5 lg:col-span-5">
+            <h3 className="text-sm font-semibold text-white">
+              Root-Cause Attribution (Drift-to-Error Impact)
+            </h3>
+            <p className="text-xs text-slate-200/80 mb-2">
+              Ranks features whose KS drift correlates most strongly with model
+              error spikes
+            </p>
+            <div className="chart-well p-2">
+              <EChartBox option={rootCauseOption} height={220} />
+            </div>
+          </div>
+
+          <div className="glass-panel p-5 lg:col-span-7 space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-white">
+                Feature Importance Shift (Reference v1 vs. Active{" "}
+                {latest?.totals.active_version || "v1"})
+              </h3>
+              <p className="text-xs text-slate-200/80 mb-2">
+                Visualizes how model decision drivers shift across concept regimes
+              </p>
+              <div className="chart-well p-2">
+                <EChartBox option={importanceOption} height={180} />
+              </div>
+            </div>
+
+            {challengerEvents.length > 0 && (
+              <div className="border-t border-white/15 pt-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200 mb-2">
+                  Champion–Challenger Shadow Evaluations ({challengerEvents.length})
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-28 overflow-y-auto">
+                  {challengerEvents.map((ce) => (
+                    <div
+                      key={`${ce.chunk_idx}-${ce.version}`}
+                      className={`rounded-2xl border px-3 py-2 text-xs ${
+                        ce.decision === "promoted"
+                          ? "border-emerald-300/35 bg-emerald-500/15"
+                          : "border-rose-300/35 bg-rose-500/15"
+                      }`}
+                    >
+                      <div className="flex justify-between font-semibold text-white">
+                        <span>
+                          Chunk #{ce.chunk_idx} • {ce.decision.toUpperCase()}
+                        </span>
+                        <span>{ce.version}</span>
+                      </div>
+                      <div className="text-slate-200 mt-0.5">
+                        {ce.metric}: Champ {ce.champion_score} vs Chal{" "}
+                        {ce.challenger_score}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

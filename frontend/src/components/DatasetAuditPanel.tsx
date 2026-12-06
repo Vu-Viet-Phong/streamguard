@@ -40,7 +40,7 @@ export function DatasetAuditPanel({ dataset }: DatasetAuditPanelProps) {
         borderColor: "rgba(255, 255, 255, 0.25)",
         textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
-      grid: { left: 45, right: 16, top: 20, bottom: 26 },
+      grid: { left: 16, right: 16, top: 20, bottom: 14, containLabel: true },
       xAxis: {
         type: "category",
         data: pts.map((p) => `${p.start_row.toLocaleString()}`),
@@ -50,10 +50,13 @@ export function DatasetAuditPanel({ dataset }: DatasetAuditPanelProps) {
       yAxis: {
         type: "value",
         min: 0,
-        max: 1,
+        max: eda?.class_balance.task_type === "regression" ? undefined : 1,
         axisLabel: {
           color: "#E2E8F0",
-          formatter: (v: number) => `${Math.round(v * 100)}%`,
+          formatter: (v: number) =>
+            eda?.class_balance.task_type === "regression"
+              ? v.toFixed(3)
+              : `${Math.round(v * 100)}%`,
         },
         splitLine: { lineStyle: { color: "rgba(255, 255, 255, 0.10)" } },
       },
@@ -123,10 +126,14 @@ export function DatasetAuditPanel({ dataset }: DatasetAuditPanelProps) {
             </div>
             <div className="rounded-2xl bg-slate-950/35 border border-white/15 p-3">
               <div className="text-[11px] text-slate-200/80">
-                Target ({eda.class_balance.positive_label})
+                {eda.class_balance.task_type === "regression"
+                  ? "Mean Target"
+                  : `Target (${eda.class_balance.positive_label})`}
               </div>
               <div className="text-lg font-bold text-[#34D399]">
-                {(eda.class_balance.positive_rate * 100).toFixed(1)}%
+                {eda.class_balance.task_type === "regression"
+                  ? eda.class_balance.positive_rate.toFixed(4)
+                  : `${(eda.class_balance.positive_rate * 100).toFixed(1)}%`}
               </div>
             </div>
           </div>

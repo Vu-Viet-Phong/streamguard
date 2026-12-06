@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   Database,
+  GitBranch,
   History,
   Microscope,
   Radio,
@@ -12,6 +13,7 @@ import {
 import { DatasetAuditPanel } from "@/components/DatasetAuditPanel";
 import { FeatureInspectorPanel } from "@/components/FeatureInspectorPanel";
 import { LiveStreamPanel } from "@/components/LiveStreamPanel";
+import { OpsPlatformPanel } from "@/components/OpsPlatformPanel";
 import { RunHistoryPanel } from "@/components/RunHistoryPanel";
 import { UploadCsvModal } from "@/components/UploadCsvModal";
 import { fetchDatasets, fetchRuns } from "@/lib/api";
@@ -21,7 +23,7 @@ import type {
   ExperimentRunSummary,
 } from "@/lib/types";
 
-type TabId = "live" | "inspector" | "dataset" | "history";
+type TabId = "live" | "inspector" | "dataset" | "ops" | "history";
 
 export default function HomePage() {
   const [datasets, setDatasets] = useState<DatasetMeta[]>([]);
@@ -81,16 +83,16 @@ export default function HomePage() {
                     StreamGuard
                   </h1>
                   <span className="rounded-full bg-white/15 border border-white/30 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                    ML Observability
+                    ML Observability v2
                   </span>
                 </div>
                 <p className="text-xs text-slate-200/85">
-                  Concept Drift Detection &amp; Adaptive Stream Healing
+                  Concept Drift Detection, Root-Cause Attribution &amp; Safe
+                  Champion–Challenger Healing
                 </p>
               </div>
             </div>
 
-            {/* Dataset Selector & Upload */}
             <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={selectedId}
@@ -101,7 +103,11 @@ export default function HomePage() {
                 className="glass-input px-4 py-2 text-xs font-medium max-w-xs cursor-pointer"
               >
                 {datasets.map((d) => (
-                  <option key={d.id} value={d.id} className="bg-slate-900 text-white">
+                  <option
+                    key={d.id}
+                    value={d.id}
+                    className="bg-slate-900 text-white"
+                  >
                     {d.name} ({d.row_count.toLocaleString()} rows)
                   </option>
                 ))}
@@ -111,7 +117,7 @@ export default function HomePage() {
                 onClick={() => setUploadOpen(true)}
                 className="btn-pill-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium cursor-pointer"
               >
-                <UploadCloud className="w-3.5 h-3.5 text-sky-300" />
+                <UploadCloud className="w-3.5 h-3.5 text-[#38BDF8]" />
                 Upload CSV
               </button>
             </div>
@@ -120,10 +126,10 @@ export default function HomePage() {
           {/* Single-row Pill Navigation Dock */}
           <nav className="flex items-center gap-2 overflow-x-auto pb-0.5">
             {[
-              { id: "live", label: "Live Stream & Model Race", icon: Activity },
+              { id: "live", label: "Live Race & Root-Cause", icon: Activity },
               {
                 id: "inspector",
-                label: "Statistical Deep-Dive (KS + ECDF)",
+                label: "Statistical & Embedding Lab",
                 icon: Microscope,
               },
               {
@@ -132,8 +138,13 @@ export default function HomePage() {
                 icon: Database,
               },
               {
+                id: "ops",
+                label: "Registry, Live Ingest & Alerts",
+                icon: GitBranch,
+              },
+              {
                 id: "history",
-                label: `Run History & Reports (${runs.length})`,
+                label: `Runs & Reports (${runs.length})`,
                 icon: History,
               },
             ].map((item) => {
@@ -158,11 +169,12 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {backendError ? (
           <div className="glass-panel p-6 text-sm text-rose-200 space-y-2">
-            <div className="font-semibold text-white">Backend Connection Error</div>
+            <div className="font-semibold text-white">
+              Backend Connection Error
+            </div>
             <p className="text-xs text-rose-200/90">{backendError}</p>
             <p className="text-xs text-slate-200">
               Start FastAPI with:{" "}
@@ -188,6 +200,7 @@ export default function HomePage() {
               <FeatureInspectorPanel dataset={activeDataset} />
             )}
             {tab === "dataset" && <DatasetAuditPanel dataset={activeDataset} />}
+            {tab === "ops" && <OpsPlatformPanel dataset={activeDataset} />}
             {tab === "history" && (
               <RunHistoryPanel
                 runs={runs}
