@@ -1,44 +1,149 @@
-# StreamGuard — Adaptive Data Stream & Concept Drift Monitor
+<div align="center">
 
-**StreamGuard** is a full-stack **ML Observability, Concept Drift Detection, and Auto-Adaptation Platform** built with **FastAPI**, **River**, **Scikit-Learn**, **SciPy**, **SQLite**, **Next.js (TypeScript)**, and **Apache ECharts**.
+# StreamGuard
 
-It evolved from a 2024 Pre-Thesis research project on *Concept Drift Detection in Data Stream Mining* (`notebooks/legacy_prethesis_2024.ipynb`) into a complete end-to-end streaming workbench comparing static models against drift-triggered retraining and online learners.
+### Real-Time Concept Drift Detection, ML Observability & Adaptive Stream Healing
+
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![River](https://img.shields.io/badge/River-Online%20ML-0EA5E9?style=for-the-badge)](https://riverml.xyz/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](./docker-compose.yml)
+
+*Evolved from a 2024 Undergraduate Pre-Thesis on Concept Drift Detection into a full-stack streaming ML observability workbench.*
+
+[Quickstart](#-quickstart) · [Architecture](#-system-architecture) · [Benchmarks](#-observed-benchmarks) · [API Reference](#-api-reference)
+
+</div>
+
+---
+
+## Dashboard Showcase (`dark-purple` Smoked Liquid Glass UI)
+
+### 1. Live Stream Replay & 3-Way Model Race
+Watch a static baseline model degrade under sudden & gradual drift while **ADWIN/KS-triggered retraining** and an **Online Hoeffding Adaptive Tree** automatically recover in real time over WebSocket.
+
+![StreamGuard Live Model Race](docs/screenshots/live-model-race.png)
+
+### 2. Statistical Deep-Dive (KS + Exact ECDF $D$-max + Multivariate PCA)
+Compare any two chronological regimes with **KDE probability density overlays**, **ECDF curves marking the exact vertical $D$-max separation**, and a full multi-metric univariate drift matrix (**KS**, **Jensen-Shannon**, **Wasserstein**, **PSI**).
+
+![StreamGuard Statistical Deep-Dive](docs/screenshots/statistical-deep-dive.png)
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["Streaming Datasets\n(ELEC2 · FinTech · IoT · Custom CSV)"] --> B["Chronological Chunk Engine\n(Zero Data Leakage)"]
+    B --> C["Univariate Drift\nKS (p < α) · JS · Wasserstein · PSI"]
+    B --> D["Multivariate & Concept Drift\nPCA Reconstruction MSE · ADWIN"]
+    B --> E["3-Way Model Race\nStatic RF · Adaptive RF · Online HAT"]
+    C & D & E --> F["FastAPI Backend\nREST API · WebSocket /ws/stream · SQLite"]
+    F --> G["Next.js + Apache ECharts\nSmoked Liquid Glass Dashboard"]
+    F --> H["Audit Reports\nStandalone HTML & JSON Export"]
+```
 
 ---
 
 ## Key Capabilities
 
-1. **Live Stream Replay & 3-Way Model Race (WebSocket)**
-   - Streams datasets chunk-by-chunk over WebSocket (`/api/ws/stream`) with Play / Pause / Stop and variable speed (`1x`, `3x`, `10x`).
-   - Evaluates three paradigms chronologically (predict-then-evaluate, zero data leakage):
-     - **Static Baseline (`RandomForestClassifier`):** Trained once on the initial reference window.
-     - **Adaptive Retrain (`RandomForestClassifier` + ADWIN / KS Trigger):** Detects concept & covariate drift, purges stale pre-drift chunks, and retrains cleanly on post-drift data.
-     - **Online Stream Learner (`river.tree.HoeffdingAdaptiveTreeClassifier`):** Learns incrementally sample-by-sample.
-   - **Delayed-Label Performance Estimation (CBPE-style):** Estimates static model accuracy from calibrated `predict_proba` confidence before ground-truth labels arrive.
-
-2. **Statistical Deep-Dive Inspector (KS + ECDF $D$-max + Multivariate PCA)**
-   - Two-sample **Kolmogorov-Smirnov test** (`p < α`) with **KDE overlay** and **ECDF curves marking the exact vertical $D$-max gap**.
-   - Complementary distribution distances: **Jensen-Shannon Distance**, **Normalized Wasserstein Distance**, and **Population Stability Index (PSI)**.
-   - **Multivariate Drift:** PCA reconstruction MSE shift detector (`MultivariatePCADrift`).
-
-3. **Automated Data Quality & Benchmark Streams**
-   - **`elec2` (`data/electricity-normalized.csv`):** 45,312 rows — real-world Australian Electricity Market stream. Automatically flags the Phase-1 imputed constant-value artifact in `vicprice` and `vicdemand`.
-   - **`fintech_credit` (`data/fintech_credit_drift.csv`):** 24,000 rows — FinTech loan-approval stream with sudden concept drift (row 8,000), gradual drift (row 16,000), and loan-size inflation.
-   - **`iot_sensor` (`data/iot_sensor_drift.csv`):** 18,000 rows — Industrial IoT telemetry stream combining continuous `RandomRBFDrift` with sudden sensor calibration shifts.
-   - **Bring Your Own CSV:** Upload custom tabular/time-series CSVs directly from the dashboard.
-
-4. **Experiment Persistence & Audit Reports**
-   - Saves completed runs to SQLite (`backend/streamguard.db`, gitignored) and exports standalone **HTML** and **JSON** Drift Audit Reports (`/api/runs/{id}/report`).
+- **True Chronological Stream Evaluation:** Evaluates models strictly *predict-then-evaluate* chunk-by-chunk—no random shuffling across future timestamps.
+- **3-Paradigm Adaptive Model Race:**
+  - **Static Baseline (`RandomForestClassifier`):** Trained once on the initial reference window.
+  - **Adaptive Retrain (`RandomForestClassifier` + ADWIN / KS Trigger):** Purges stale pre-drift chunks when drift fires and retrains cleanly on post-drift data.
+  - **Online Stream Learner (`river.tree.HoeffdingAdaptiveTreeClassifier`):** Learns incrementally sample-by-sample.
+- **Delayed-Label Confidence Estimation (CBPE-style):** Tracks expected accuracy of the static model from calibrated `predict_proba` confidence before ground-truth labels arrive.
+- **Automated Data Quality Auditing:** Detects zero-variance / imputed constant blocks (such as Phase 1 `vicprice` / `vicdemand` / `transfer` in ELEC2) so data-pipeline artifacts aren't confused with organic market drift.
+- **Bring Your Own CSV:** Upload any tabular/time-series CSV via the UI, map target/feature/order columns automatically, and run full drift audits & Model Races.
+- **Persistence & Export:** Saves every completed stream run to SQLite (`backend/streamguard.db`) with 1-click **HTML** and **JSON** Drift Audit Report exports.
 
 ---
 
-## Observed Benchmark Results
+## Observed Benchmarks
 
-| Dataset | Samples Evaluated | Static RF Acc | Adaptive Retrain Acc | Online HAT Acc | Drift Alerts / Retrains |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **FinTech Credit Risk** (`fintech_credit`) | 21,000 | 66.24% | **91.26%** (+25.02%) | 81.30% (+15.06%) | 3 / 3 |
-| **Industrial IoT Sensors** (`iot_sensor`) | 15,600 | 62.24% | 75.14% (+12.90%) | **77.77%** (+15.53%) | 9 / 9 |
-| **Australian Electricity** (`elec2`) | 40,512 | 72.71% | 76.57% (+3.86%) | **79.88%** (+7.17%) | 34 / 34 |
+All benchmarks were executed chronologically on the built-in streams (`backend/app/engine/race.py`):
+
+| Dataset | Domain & Drift Profile | Samples Evaluated | Static RF | Adaptive Retrain RF | Online HAT | Drift Alerts / Retrains |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`fintech_credit`** | FinTech Loan Approval *(Sudden + Gradual + Covariate)* | 21,000 | 66.24% | **91.26%** (`+25.02%`) | 81.30% (`+15.06%`) | 3 / 3 |
+| **`iot_sensor`** | Industrial IoT Sensors *(Continuous RBF + Calibration)* | 15,600 | 62.24% | 75.14% (`+12.90%`) | **77.77%** (`+15.53%`) | 9 / 9 |
+| **`elec2`** | Australian Electricity Market *(Real-World 1996–1998)* | 40,512 | 72.71% | 76.57% (`+3.86%`) | **79.88%** (`+7.17%`) | 34 / 34 |
+
+> **Key Insight:** Drift-triggered batch retraining excels on abrupt **regime shifts** (`fintech_credit`: **91.26%**), whereas continuous sample-by-sample online learning (`HoeffdingAdaptiveTree`) leads on **gradual, non-stationary streams** (`iot_sensor` & `elec2`).
+
+---
+
+## Evolution from the 2024 Pre-Thesis
+
+| Dimension | 2024 Pre-Thesis (`notebooks/legacy_prethesis_2024.ipynb`) | StreamGuard (2026 Full-Stack Platform) |
+| :--- | :--- | :--- |
+| **KS Hypothesis Rule** | Compared `pvalue < statistic` | Corrected to `pvalue < alpha` + effect size ($D$-stat), JS, Wasserstein, PSI |
+| **Drift Scope** | Univariate $p(X)$ only (4 features) | Univariate $p(X)$ + Multivariate PCA MSE + Real Concept Drift $p(y\|X)$ via ADWIN |
+| **Model Evaluation** | Random 70/30 split, disconnected from drift | Chronological prequential stream across 3 competing models |
+| **Data Quality** | Phase-1 constant `vicprice`/`vicdemand` unflagged | Automated zero-variance & imputed-block detection per phase |
+| **Delivery** | Static notebook & PDF report | FastAPI + WebSocket live playback + SQLite + Next.js ECharts dashboard |
+
+---
+
+## Quickstart
+
+### Option 1 — One-Command Launcher (Windows PowerShell)
+```powershell
+# 1. Install dependencies
+pip install -r requirements.txt
+cd frontend; npm install; cd ..
+
+# 2. Launch both FastAPI (:8000) & Next.js (:3000)
+.\start.ps1
+```
+
+### Option 2 — Manual Development Servers
+```powershell
+# Terminal 1: Backend API
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Terminal 2: Frontend Dashboard
+cd frontend
+npm run dev
+```
+
+Open **http://127.0.0.1:3000** for the dashboard or **http://127.0.0.1:8000/docs** for interactive Swagger API docs.
+
+### Option 3 — Docker Compose
+```bash
+docker compose up --build
+```
+
+### Run Automated Tests
+```powershell
+# Backend unit + API + WebSocket integration suite (8 tests)
+python -m pytest backend/tests -v
+
+# Frontend TypeScript check & production build
+cd frontend
+npm run typecheck
+npm run build
+```
+
+---
+
+## API Reference
+
+| Method & Endpoint | Purpose |
+| :--- | :--- |
+| `GET /api/health` | Service health check |
+| `GET /api/datasets` | List built-in and uploaded custom datasets with phase definitions |
+| `GET /api/datasets/{id}/eda` | Full EDA summary, target rate timeline, and automated Data Quality warnings |
+| `POST /api/datasets/inspect-csv` | Inspect uploaded CSV columns and sample values for mapping |
+| `POST /api/datasets/upload` | Register a custom CSV stream |
+| `POST /api/analysis/feature-drift` | Compute KS + ECDF $D$-max + KDE + JS + Wasserstein + PSI + PCA between phases |
+| `POST /api/analysis/race` | Execute full chronological 3-way Model Race and persist run to SQLite |
+| `WS /api/ws/stream` | Interactive WebSocket live stream (`start`, `pause`, `resume`, `speed`, `stop`) |
+| `GET /api/runs` / `GET /api/runs/{id}` | List or inspect persisted experiment runs |
+| `GET /api/runs/{id}/report?format=html\|json` | Export standalone HTML or JSON Drift Audit Report |
 
 ---
 
@@ -60,42 +165,15 @@ streamguard/
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── app/                 # Next.js App Router layout & dashboard page
+│   │   ├── app/                 # Next.js App Router layout, dark-purple theme & page
 │   │   ├── components/          # LiveStreamPanel, FeatureInspectorPanel, DatasetAuditPanel, etc.
 │   │   └── lib/                 # REST/WebSocket API client & TypeScript types
 │   └── Dockerfile
-├── data/                        # Benchmark CSV streams
+├── data/                        # ELEC2, FinTech Credit Risk, and Industrial IoT streams
+├── docs/screenshots/            # Dashboard showcase screenshots
 ├── scripts/generate_datasets.py # Reproducible FinTech & IoT stream generator
-├── notebooks/                   # Legacy 2024 Pre-Thesis exploratory notebook
+├── notebooks/                   # Archived 2024 Pre-Thesis notebook
 ├── docker-compose.yml
 ├── requirements.txt
 └── start.ps1
-```
-
----
-
-## Quickstart
-
-### Option 1: Local Development (Windows PowerShell)
-1. **Install dependencies:**
-   ```powershell
-   pip install -r requirements.txt
-   cd frontend
-   npm install
-   cd ..
-   ```
-2. **Run backend tests:**
-   ```powershell
-   python -m pytest backend/tests -v
-   ```
-3. **Start both servers:**
-   ```powershell
-   ./start.ps1
-   ```
-   - Dashboard: http://127.0.0.1:3000
-   - FastAPI Swagger Docs: http://127.0.0.1:8000/docs
-
-### Option 2: Docker Compose
-```bash
-docker compose up --build
 ```
