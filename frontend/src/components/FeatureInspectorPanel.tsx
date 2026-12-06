@@ -93,7 +93,7 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
         top: 2,
         textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
-      grid: { left: 48, right: 20, top: 38, bottom: 32 },
+      grid: { left: 16, right: 20, top: 44, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: pts.map((p) => p.x.toFixed(3)),
@@ -145,7 +145,7 @@ export function FeatureInspectorPanel({ dataset }: FeatureInspectorPanelProps) {
         top: 2,
         textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
-      grid: { left: 48, right: 24, top: 38, bottom: 32 },
+      grid: { left: 16, right: 24, top: 44, bottom: 16, containLabel: true },
       xAxis: {
         type: "value",
         scale: true,

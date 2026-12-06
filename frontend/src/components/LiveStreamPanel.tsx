@@ -227,7 +227,7 @@ export function LiveStreamPanel({
         top: 4,
         textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
-      grid: { left: 48, right: 24, top: 44, bottom: 32 },
+      grid: { left: 16, right: 20, top: 44, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: labels,
@@ -320,7 +320,7 @@ export function LiveStreamPanel({
         top: 2,
         textStyle: { color: "#F8FAFC", fontSize: 11 },
       },
-      grid: { left: 44, right: 16, top: 42, bottom: 28 },
+      grid: { left: 16, right: 16, top: 42, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: labels,
@@ -350,6 +350,7 @@ export function LiveStreamPanel({
             ? {
                 symbol: ["none", "none"],
                 label: {
+                  position: "insideEndTop",
                   formatter: `Trigger (${ksTrigger})`,
                   color: "#FB7185",
                   fontSize: 10,
@@ -373,7 +374,7 @@ export function LiveStreamPanel({
         borderColor: "rgba(255, 255, 255, 0.25)",
         textStyle: { color: "#F8FAFC", fontSize: 12 },
       },
-      grid: { left: 52, right: 16, top: 24, bottom: 28 },
+      grid: { left: 16, right: 16, top: 24, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: labels,
@@ -399,6 +400,7 @@ export function LiveStreamPanel({
               ? {
                   symbol: ["none", "none"],
                   label: {
+                    position: "insideEndTop",
                     formatter: "PCA Threshold",
                     color: "#FBBF24",
                     fontSize: 10,

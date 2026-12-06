@@ -67,8 +67,8 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Floating Smoked Glass Header */}
-      <header className="sticky top-3 z-30 max-w-7xl w-full mx-auto px-4 sm:px-6">
+      {/* Smoked Glass Header */}
+      <header className="relative z-30 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
         <div className="glass-panel-strong px-5 py-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
