@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/dist/
+.next/
+npm-debug.log*
+
+# Database & local runtime artifacts
+*.db
+*.sqlite
+*.sqlite3
+data/uploads/
+.DS_Store
+Thumbs.db
+
+# Never commit reports or personal documents
+*.pdf
+*.docx
+*.doc
+
+# Environment files
+.env
+.env.local
+.env.*.local
