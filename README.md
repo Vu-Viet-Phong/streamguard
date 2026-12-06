@@ -27,10 +27,10 @@ Stream datasets chunk-by-chunk over WebSocket while comparing a **Static Baselin
 
 ![StreamGuard Live Model Race](docs/screenshots/live-model-race.png)
 
-### 2. Statistical Deep-Dive (KS + ECDF $D$-max + $\chi^2$) & Text Embedding Lab (MMD + 2D PCA)
-Inspect univariate numeric shifts (KDE + exact vertical KS $D$-max gap + JS + Wasserstein + PSI), categorical $\chi^2$/TVD distributions, and **RBF-kernel MMD² + Cosine Centroid Shift** on text embeddings.
+### 2. Text & Embedding Drift Lab (RBF-MMD² + Cosine Shift + 2D PCA)
+Detect semantic topic drift in unstructured text streams using **TF-IDF/SVD embeddings**, **RBF-kernel MMD² permutation testing**, **Cosine Centroid Distance**, and **2D PCA cluster projections**, alongside tabular **KS + ECDF $D$-max** and **$\chi^2$ / TVD** categorical drift.
 
-![StreamGuard Statistical Deep-Dive](docs/screenshots/statistical-deep-dive.png)
+![StreamGuard Embedding Drift Lab](docs/screenshots/embedding-drift-lab.png)
 
 ---
 
